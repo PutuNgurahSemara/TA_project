@@ -31,6 +31,16 @@ const progressContainer = document.getElementById("progressContainer");
 const progressStatus = document.getElementById("progressStatus");
 const progressPct = document.getElementById("progressPct");
 const progressBarFill = document.getElementById("progressBarFill");
+const dropzoneText = document.getElementById("dropzoneText");
+const uploadForm = document.getElementById("uploadForm");
+const judulInput = document.getElementById("judulInput");
+const kategoriInput = document.getElementById("kategoriInput");
+const btnUpload = document.getElementById("btnUpload");
+const statPerKategori = document.getElementById("statPerKategori");
+const DROPZONE_TEXT_AWAL = dropzoneText.innerHTML;
+let selectedFile = null;
+const gantiFileInput = document.getElementById("gantiFileInput");
+let dokumenDiganti = null; // { id, judul, versi } dokumen yang sedang diganti
 
 // User Management Stats & Table
 const statTotalUsers = document.getElementById("statTotalUsers");
@@ -229,41 +239,61 @@ async function loadDocuments() {
     }
     const data = await res.json();
     const docs = data.documents || [];
+    const kategoriList = data.kategori || [];
 
-    if (docs.length === 0) {
-      docTableBody.innerHTML = `
-        <tr>
-          <td colspan="4" style="text-align:center; color: var(--text-muted); padding: 32px;">
-            Belum ada dokumen yang diunggah. Silakan unggah dokumen di atas.
-          </td>
-        </tr>
-      `;
-      return;
-    }
+    isiPilihanKategori(kategoriList);
+    tampilkanStatPerKategori(docs, kategoriList);
+
+    // Dokumen lama (sebelum ada kolom kategori) dikumpulkan di bagian tersendiri agar tetap terlihat
+    const bagian = [...kategoriList];
+    if (docs.some(d => !kategoriList.includes(d.kategori))) bagian.push(null);
 
     docTableBody.innerHTML = "";
-    docs.forEach(doc => {
-      const tr = document.createElement("tr");
+    bagian.forEach(kat => {
+      const anggota = docs.filter(d => kat === null ? !kategoriList.includes(d.kategori) : d.kategori === kat);
 
-      let dateStr = doc.upload_date || "";
-      try {
-        const d = new Date(doc.upload_date);
-        dateStr = d.toLocaleDateString("id-ID", {
-          year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
-        });
-      } catch {}
+      const header = document.createElement("tr");
+      header.className = "kategori-row";
+      header.innerHTML = `<td colspan="6">${escapeHtml(kat || "Tanpa Kategori")} <span>(${anggota.length})</span></td>`;
+      docTableBody.appendChild(header);
 
-      tr.innerHTML = `
-        <td><strong>📄 ${escapeHtml(doc.name)}</strong></td>
-        <td>${dateStr}</td>
-        <td>${doc.chunk_count || 0} chunks</td>
-        <td>
-          <button class="btn-delete" data-id="${doc.id}" data-name="${escapeHtml(doc.name)}">
-            Hapus
-          </button>
-        </td>
-      `;
-      docTableBody.appendChild(tr);
+      if (anggota.length === 0) {
+        const kosong = document.createElement("tr");
+        kosong.innerHTML = `<td colspan="6" style="color: var(--text-muted); padding-left: 32px;">Belum ada dokumen</td>`;
+        docTableBody.appendChild(kosong);
+        return;
+      }
+
+      anggota.forEach(doc => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${escapeHtml(doc.judul || "-")}</strong></td>
+          <td>📄 ${escapeHtml(doc.name)}</td>
+          <td>v${doc.versi || 1}</td>
+          <td>${formatTanggal(doc.tanggal_pembaruan || doc.upload_date)}</td>
+          <td>${doc.chunk_count || 0} chunks</td>
+          <td>
+            <button class="btn-edit btn-ganti" data-id="${doc.id}" data-name="${escapeHtml(doc.judul || doc.name)}" data-versi="${doc.versi || 1}">
+              Ganti
+            </button>
+            <button class="btn-delete" data-id="${doc.id}" data-name="${escapeHtml(doc.judul || doc.name)}">
+              Hapus
+            </button>
+          </td>
+        `;
+        docTableBody.appendChild(tr);
+      });
+    });
+
+    docTableBody.querySelectorAll(".btn-ganti").forEach(btn => {
+      btn.addEventListener("click", () => {
+        dokumenDiganti = {
+          id: btn.getAttribute("data-id"),
+          judul: btn.getAttribute("data-name"),
+          versi: Number(btn.getAttribute("data-versi")),
+        };
+        gantiFileInput.click();
+      });
     });
 
     docTableBody.querySelectorAll(".btn-delete").forEach(btn => {
@@ -277,11 +307,86 @@ async function loadDocuments() {
   } catch (e) {
     docTableBody.innerHTML = `
       <tr>
-        <td colspan="4" style="text-align:center; color: var(--danger); padding: 20px;">
+        <td colspan="6" style="text-align:center; color: var(--danger); padding: 20px;">
           Gagal memuat daftar dokumen: ${escapeHtml(e.message)}
         </td>
       </tr>
     `;
+  }
+}
+
+function formatTanggal(iso) {
+  if (!iso) return "-";
+  const d = new Date(iso);
+  if (isNaN(d)) return iso;
+  return d.toLocaleDateString("id-ID", {
+    year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
+  });
+}
+
+function isiPilihanKategori(kategoriList) {
+  if (kategoriInput.options.length > 1) return; // sudah terisi; jangan reset pilihan admin
+  kategoriList.forEach(k => kategoriInput.add(new Option(k, k)));
+}
+
+function tampilkanStatPerKategori(docs, kategoriList) {
+  statPerKategori.innerHTML = kategoriList
+    .map(k => `<span><strong>${docs.filter(d => d.kategori === k).length}</strong> ${escapeHtml(k)}</span>`)
+    .join("");
+}
+
+// ── Ganti Dokumen (versi baru) ───────────────────────────────
+gantiFileInput.addEventListener("change", () => {
+  const file = gantiFileInput.files[0];
+  gantiFileInput.value = "";
+  if (file && dokumenDiganti) gantiDoc(dokumenDiganti, file);
+  dokumenDiganti = null;
+});
+
+async function gantiDoc(doc, file) {
+  const ext = file.name.substring(file.name.lastIndexOf(".")).toLowerCase();
+  if (![".pdf", ".docx", ".txt"].includes(ext)) {
+    showToast("Format file tidak didukung. Harap upload PDF, DOCX, atau TXT.");
+    return;
+  }
+  const yakin = confirm(
+    `Ganti dokumen "${doc.judul}"?
+
+` +
+    `File baru : ${file.name}
+` +
+    `Versi     : v${doc.versi} → v${doc.versi + 1}
+
+` +
+    `Versi lama dihapus setelah file baru berhasil diproses.`
+  );
+  if (!yakin) return;
+
+  const tombol = docTableBody.querySelectorAll(".btn-ganti, .btn-delete");
+  tombol.forEach(b => b.disabled = true);
+  showToast(`Memproses versi baru "${doc.judul}"... (harap tunggu)`);
+
+  const formData = new FormData();
+  formData.append("file", file);
+
+  try {
+    const res = await fetch(`${API_BASE}/api/admin/documents/${doc.id}`, {
+      method: "PUT",
+      headers: getAuthHeaders(),
+      body: formData,
+    });
+    const data = await res.json();
+    if (res.ok) {
+      showToast(`Sukses: ${data.message}`);
+      loadStats();
+      loadDocuments();
+    } else {
+      showToast(data.detail || "Gagal mengganti dokumen. Versi lama tidak berubah.");
+    }
+  } catch (e) {
+    showToast("Error mengganti dokumen: " + e.message);
+  } finally {
+    tombol.forEach(b => b.disabled = false);
   }
 }
 
@@ -324,25 +429,53 @@ dropzone.addEventListener("drop", (e) => {
   e.preventDefault();
   dropzone.classList.remove("dragover");
   if (e.dataTransfer.files.length > 0) {
-    uploadFile(e.dataTransfer.files[0]);
+    pilihFile(e.dataTransfer.files[0]);
   }
 });
 
 fileInput.addEventListener("change", () => {
   if (fileInput.files.length > 0) {
-    uploadFile(fileInput.files[0]);
+    pilihFile(fileInput.files[0]);
   }
 });
 
-async function uploadFile(file) {
+function pilihFile(file) {
   const allowed = [".pdf", ".docx", ".txt"];
   const ext = file.name.substring(file.name.lastIndexOf(".")).toLowerCase();
+  fileInput.value = "";
 
   if (!allowed.includes(ext)) {
     showToast("Format file tidak didukung. Harap upload PDF, DOCX, atau TXT.");
-    fileInput.value = "";
     return;
   }
+  selectedFile = file;
+  dropzoneText.innerHTML = `<strong>📄 ${escapeHtml(file.name)}</strong> (klik untuk mengganti file)`;
+  perbaruiTombolUnggah();
+}
+
+// Tombol unggah aktif hanya bila file, judul, dan kategori sudah terisi
+function perbaruiTombolUnggah() {
+  btnUpload.disabled = !(selectedFile && judulInput.value.trim() && kategoriInput.value);
+}
+
+judulInput.addEventListener("input", perbaruiTombolUnggah);
+kategoriInput.addEventListener("change", perbaruiTombolUnggah);
+
+uploadForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (btnUpload.disabled) return;
+  uploadFile(selectedFile, judulInput.value.trim(), kategoriInput.value);
+});
+
+function resetFormUnggah() {
+  selectedFile = null;
+  uploadForm.reset();
+  dropzoneText.innerHTML = DROPZONE_TEXT_AWAL;
+  perbaruiTombolUnggah();
+}
+
+async function uploadFile(file, judul, kategori) {
+  btnUpload.disabled = true;
 
   progressContainer.style.display = "block";
   progressStatus.textContent = `Mengunggah & memproses "${file.name}"...`;
@@ -351,6 +484,8 @@ async function uploadFile(file) {
 
   const formData = new FormData();
   formData.append("file", file);
+  formData.append("judul", judul);
+  formData.append("kategori", kategori);
 
   let pct = 35;
   const progressTimer = setInterval(() => {
@@ -377,6 +512,7 @@ async function uploadFile(file) {
       progressPct.textContent = "100%";
       progressStatus.textContent = "Berhasil!";
       showToast(`Sukses: ${data.message}`);
+      resetFormUnggah();
       loadStats();
       loadDocuments();
       setTimeout(() => {
@@ -392,7 +528,7 @@ async function uploadFile(file) {
     progressContainer.style.display = "none";
     showToast("Error saat upload: " + err.message);
   } finally {
-    fileInput.value = "";
+    perbaruiTombolUnggah();
   }
 }
 

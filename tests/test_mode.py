@@ -22,7 +22,7 @@ def linier_palsu(monkeypatch):
         return []
 
     monkeypatch.setattr(pipeline, "retrieve", retrieve_palsu)
-    monkeypatch.setattr(pipeline, "generate_answer_stream", lambda q, c, riwayat=None: iter(["ok"]))
+    monkeypatch.setattr(pipeline, "generate_answer_stream", lambda q, c, riwayat=None, kategori=None: iter(["ok"]))
     return panggilan
 
 

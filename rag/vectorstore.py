@@ -65,12 +65,13 @@ def add_chunks(
 
     Args:
         doc_id:     ID unik dokumen (UUID)
-        chunks:     List of {text, page_num, source, chunk_index, kategori}
+        chunks:     List of {text, page_num, source, chunk_index, kategori, versi}
         embeddings: Optional, dihitung otomatis oleh LangChain embedding function jika None
     """
     vs = get_vectorstore()
 
-    ids = [f"{doc_id}__chunk_{i}" for i in range(len(chunks))]
+    # Versi masuk ke ID agar chunk versi baru tidak bentrok dengan versi lama saat ganti dokumen
+    ids = [f"{doc_id}__v{int(c.get('versi', 1))}__chunk_{i}" for i, c in enumerate(chunks)]
     documents = [
         Document(
             page_content=c["text"],
@@ -78,6 +79,7 @@ def add_chunks(
                 "doc_id":      doc_id,
                 "source":      str(c.get("source", "")),
                 "kategori":    str(c.get("kategori", "Umum")),
+                "versi":       int(c.get("versi", 1)),
                 "page_num":    int(c.get("page_num", 1)),
                 "chunk_index": int(c.get("chunk_index", i)),
             },
@@ -98,16 +100,24 @@ def add_chunks(
         vs.add_documents(documents=documents, ids=ids)
 
 
-def delete_document(doc_id: str) -> int:
+def delete_document(doc_id: str, sisakan_versi: Optional[int] = None) -> int:
     """
-    Hapus semua chunk terkait doc_id dari ChromaDB.
+    Hapus chunk terkait doc_id dari ChromaDB.
+
+    Args:
+        doc_id:        ID dokumen
+        sisakan_versi: Jika diisi, chunk dengan versi ini TIDAK dihapus (dipakai saat ganti dokumen).
+                       Chunk lama tanpa metadata `versi` dianggap versi 1.
 
     Returns:
         Jumlah chunk yang dihapus
     """
     vs = get_vectorstore()
-    results = vs.get(where={"doc_id": doc_id})
-    ids_to_delete = results.get("ids", [])
+    results = vs.get(where={"doc_id": doc_id}, include=["metadatas"])
+    ids_to_delete = [
+        i for i, m in zip(results.get("ids", []), results.get("metadatas", []))
+        if sisakan_versi is None or int((m or {}).get("versi", 1)) != sisakan_versi
+    ]
     if ids_to_delete:
         vs.delete(ids=ids_to_delete)
     return len(ids_to_delete)

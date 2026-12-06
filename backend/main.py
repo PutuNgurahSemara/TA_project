@@ -10,16 +10,17 @@ Menyediakan:
 import json
 import os
 import shutil
+import threading
 import time
 import uuid
 from pathlib import Path
 from typing import Literal, Optional
 
-from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile, status
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 import config
 from auth import (
@@ -44,8 +45,11 @@ from db.database import (
     delete_admin,
     count_superadmins,
 )
-from rag.pipeline import delete_document, ingest_document, query_rag
+from rag.pipeline import delete_document, ganti_dokumen, ingest_document, query_rag
 from backend.security import InMemoryRateLimiter, get_client_ip
+
+# Antrean: batasi pemanggilan LLM yang berjalan bersamaan (KN-06); permintaan lain menunggu
+llm_semaphore = threading.Semaphore(config.LLM_MAX_CONCURRENT)
 
 # Inisialisasi DB SQLite saat startup
 initialize_db()
@@ -141,13 +145,26 @@ class PesanRiwayat(BaseModel):
     isi: str = Field(max_length=4000)
 
 
+# Pilihan kategori di chat: kategori dokumen + "Semua" (tanpa filter kategori)
+KATEGORI_CHAT = [*config.KATEGORI_DOKUMEN, "Semua"]
+
+
 class ChatRequest(BaseModel):
     question: str
+    # Kategori pilihan mahasiswa (wajib); divalidasi terhadap config agar satu sumber kebenaran
+    kategori: str
     top_k: Optional[int] = Field(config.TOP_K, ge=1, le=20)
     # Id pertanyaan uji untuk log evaluasi (opsional, tidak dikirim oleh frontend biasa)
     id_pertanyaan: Optional[str] = Field(None, max_length=100)
     # Riwayat percakapan sesi ini saja (dari memori tab browser); tidak pernah disimpan
     riwayat: list[PesanRiwayat] = Field(default_factory=list, max_length=6)
+
+    @field_validator("kategori")
+    @classmethod
+    def _kategori_valid(cls, v: str) -> str:
+        if v not in KATEGORI_CHAT:
+            raise ValueError(f"Kategori harus salah satu dari: {', '.join(KATEGORI_CHAT)}.")
+        return v
 
 
 class LoginRequest(BaseModel):
@@ -196,6 +213,7 @@ def get_health():
         "security": {
             "access_key_required": bool(config.CHAT_ACCESS_KEY),
         },
+        "kategori_chat": KATEGORI_CHAT,
     }
 
 
@@ -233,15 +251,30 @@ def chat_stream(req: ChatRequest, request: Request):
         raise HTTPException(status_code=400, detail="Pertanyaan tidak boleh kosong.")
 
     def event_generator():
+        # Bila slot LLM penuh, beri tahu klien lalu tunggu giliran (tidak ada permintaan yang ditolak)
+        if not llm_semaphore.acquire(blocking=False):
+            status_antre = json.dumps({"stage": "queued", "message": "Menunggu antrean..."})
+            yield f"event: status\ndata: {status_antre}\n\n"
+            llm_semaphore.acquire()
         try:
-            # 1. Beritahu klien bahwa proses pencarian di ChromaDB dimulai
-            status_init = json.dumps({"stage": "retrieving", "message": "Mencari konteks di database..."})
+            yield from _proses_chat()
+        finally:
+            llm_semaphore.release()
+
+    def _proses_chat():
+        try:
+            # 1. Status awal; di mode agentic agen belum tentu memanggil retrieval
+            if config.RETRIEVAL_MODE == "agentic":
+                status_init = json.dumps({"stage": "processing", "message": "Memproses pertanyaan..."})
+            else:
+                status_init = json.dumps({"stage": "retrieving", "message": "Mencari konteks di database..."})
             yield f"event: status\ndata: {status_init}\n\n"
 
             rag_res = query_rag(
                 question,
                 top_k=req.top_k or config.TOP_K,
                 riwayat=[r.model_dump() for r in req.riwayat],
+                kategori=req.kategori,
             )
             sources = rag_res.get("sources", [])
             chunks_found = rag_res.get("chunks_found", 0)
@@ -272,6 +305,7 @@ def chat_stream(req: ChatRequest, request: Request):
                 add_eval_log(
                     id_pertanyaan=req.id_pertanyaan,
                     mode=rag_res["mode"],
+                    kategori=req.kategori,
                     tool_dipanggil=rag_res["tool_dipanggil"],
                     hasil_retrieval=rag_res["hasil_retrieval"],
                     latensi_ms=round((time.perf_counter() - waktu_mulai) * 1000),
@@ -422,18 +456,22 @@ def admin_stats(_: dict = Depends(require_admin)):
 
 @app.get("/api/admin/documents")
 def list_documents(_: dict = Depends(require_admin)):
-    """Daftar seluruh dokumen yang tersimpan di sistem."""
-    return {"documents": get_all_documents()}
+    """Daftar seluruh dokumen beserta daftar kategori resmi (dipakai form & pengelompokan di UI)."""
+    return {"documents": get_all_documents(), "kategori": config.KATEGORI_DOKUMEN}
 
 
-@app.post("/api/admin/upload")
-def upload_document(
-    file: UploadFile = File(...),
-    _: dict = Depends(require_admin),
-):
-    """
-    Upload dokumen (PDF, DOCX, TXT) dan jalankan pipeline ingest RAG.
-    """
+def _validasi_judul(judul: str) -> str:
+    """Judul wajib diisi, maksimal 200 karakter. Return judul yang sudah di-strip."""
+    judul = judul.strip()
+    if not judul:
+        raise HTTPException(status_code=400, detail="Judul dokumen wajib diisi.")
+    if len(judul) > 200:
+        raise HTTPException(status_code=400, detail="Judul dokumen maksimal 200 karakter.")
+    return judul
+
+
+def _nama_dan_ekstensi(file: UploadFile) -> tuple[str, str]:
+    """Ambil nama file aman dan ekstensinya; tolak tipe selain PDF/DOCX/TXT."""
     # Buang komponen direktori (mis. "../../x.pdf") dari nama kiriman klien
     filename = Path((file.filename or "").replace("\\", "/")).name
     ext = Path(filename).suffix.lower()
@@ -442,46 +480,144 @@ def upload_document(
             status_code=400,
             detail=f"Tipe file '{ext}' tidak didukung. Harap upload PDF, DOCX, atau TXT.",
         )
+    return filename, ext
 
-    # Simpan file ke direktori uploaded_docs
+
+def _simpan_file(file: UploadFile, file_path: str) -> None:
+    """Tulis unggahan ke disk dan tolak bila melebihi batas ukuran."""
     os.makedirs(config.DOCS_DIR, exist_ok=True)
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+    if os.path.getsize(file_path) > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Ukuran file melebihi batas {MAX_UPLOAD_BYTES // (1024 * 1024)} MB.",
+        )
+
+
+def _hapus_file(file_path: Optional[str]) -> None:
+    """Hapus file bila ada; kegagalan diabaikan."""
+    if file_path and os.path.exists(file_path):
+        try:
+            os.remove(file_path)
+        except OSError:
+            pass
+
+
+def _galat_proses(e: Exception, ext: str) -> HTTPException:
+    """Petakan error saat memproses dokumen ke HTTPException."""
+    if isinstance(e, HTTPException):
+        return e
+    if isinstance(e, ValueError):
+        # Dokumen tanpa teks (mis. PDF hasil pindaian) adalah kesalahan masukan, bukan error server
+        detail = (
+            "PDF tidak memiliki teks yang dapat diekstraksi (kemungkinan hasil pemindaian)."
+            if ext == ".pdf" else str(e)
+        )
+        return HTTPException(status_code=400, detail=detail)
+    return HTTPException(status_code=500, detail=f"Gagal memproses dokumen: {str(e)}")
+
+
+@app.post("/api/admin/upload")
+def upload_document(
+    file: UploadFile = File(...),
+    judul: str = Form(""),
+    kategori: str = Form(""),
+    _: dict = Depends(require_admin),
+):
+    """
+    Upload dokumen (PDF, DOCX, TXT) beserta judul & kategori, lalu jalankan pipeline ingest RAG.
+    """
+    # Form kosong divalidasi manual agar balasannya 400 berbahasa Indonesia (bukan 422 bawaan)
+    judul = _validasi_judul(judul)
+    if kategori not in config.KATEGORI_DOKUMEN:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Kategori harus salah satu dari: {', '.join(config.KATEGORI_DOKUMEN)}.",
+        )
+    filename, ext = _nama_dan_ekstensi(file)
+
     doc_id = str(uuid.uuid4())
     file_path = os.path.join(config.DOCS_DIR, f"{doc_id}{ext}")
 
     try:
-        with open(file_path, "wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
-
-        if os.path.getsize(file_path) > MAX_UPLOAD_BYTES:
-            raise HTTPException(
-                status_code=413,
-                detail=f"Ukuran file melebihi batas {MAX_UPLOAD_BYTES // (1024 * 1024)} MB.",
-            )
-
-        # Jalankan ingest dokumen
+        _simpan_file(file, file_path)
         chunk_count = ingest_document(
             file_path=file_path,
             doc_id=doc_id,
             doc_name=filename,
+            judul=judul,
+            kategori=kategori,
         )
-
-        return {
-            "success": True,
-            "message": f"Dokumen '{filename}' berhasil diindeks ke dalam {chunk_count} chunk.",
-            "doc_id": doc_id,
-            "name": filename,
-            "chunk_count": chunk_count,
-        }
     except Exception as e:
-        # Bersihkan file jika gagal
-        if os.path.exists(file_path):
-            try:
-                os.remove(file_path)
-            except OSError:
-                pass
-        if isinstance(e, HTTPException):
-            raise
-        raise HTTPException(status_code=500, detail=f"Gagal memproses dokumen: {str(e)}")
+        _hapus_file(file_path)
+        raise _galat_proses(e, ext)
+
+    return {
+        "success": True,
+        "message": f"Dokumen '{filename}' berhasil diindeks ke dalam {chunk_count} chunk.",
+        "doc_id": doc_id,
+        "name": filename,
+        "judul": judul,
+        "kategori": kategori,
+        "versi": 1,
+        "chunk_count": chunk_count,
+    }
+
+
+@app.put("/api/admin/documents/{doc_id}")
+def replace_document(
+    doc_id: str,
+    file: UploadFile = File(...),
+    judul: str = Form(""),
+    _: dict = Depends(require_admin),
+):
+    """
+    Ganti dokumen dengan versi terbaru. doc_id dan kategori tetap; versi naik satu.
+    Judul opsional (kosong = judul lama). Bila pemrosesan gagal, versi lama tidak berubah.
+    """
+    doc = get_document(doc_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail="Dokumen tidak ditemukan.")
+    if doc.get("kategori") not in config.KATEGORI_DOKUMEN:
+        raise HTTPException(
+            status_code=400,
+            detail="Dokumen ini belum memiliki kategori. Hapus lalu unggah ulang dengan kategori.",
+        )
+    judul = _validasi_judul(judul) if judul.strip() else (doc.get("judul") or doc["name"])
+    filename, ext = _nama_dan_ekstensi(file)
+
+    versi_lama = doc.get("versi") or 1
+    versi_baru = versi_lama + 1
+    file_path = os.path.join(config.DOCS_DIR, f"{doc_id}_v{versi_baru}{ext}")
+
+    try:
+        _simpan_file(file, file_path)
+        chunk_count = ganti_dokumen(
+            doc_id=doc_id,
+            file_path=file_path,
+            doc_name=filename,
+            judul=judul,
+            kategori=doc["kategori"],
+            versi_baru=versi_baru,
+        )
+    except Exception as e:
+        _hapus_file(file_path)
+        raise _galat_proses(e, ext)
+
+    if doc.get("file_path") != file_path:
+        _hapus_file(doc.get("file_path"))
+
+    return {
+        "success": True,
+        "message": f"Dokumen '{judul}' diganti: versi {versi_lama} → {versi_baru} ({chunk_count} chunk).",
+        "doc_id": doc_id,
+        "name": filename,
+        "judul": judul,
+        "kategori": doc["kategori"],
+        "versi": versi_baru,
+        "chunk_count": chunk_count,
+    }
 
 
 @app.delete("/api/admin/documents/{doc_id}")

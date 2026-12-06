@@ -2,15 +2,73 @@
 parser.py — Modul parsing dokumen (PDF, DOCX, TXT) menjadi teks bersih dan terstruktur.
 
 Mendukung:
-- PDF  : Ekstraksi teks cerdas dengan deteksi tabel berbasis pdfplumber.
+- PDF  : Ekstraksi teks cerdas dengan deteksi tabel berbasis pdfplumber; nomor halaman dan
+         header/footer berulang dibuang (bersihkan_halaman).
          Tabel otomatis dikonversi ke format Markdown Table (| Kolom 1 | Kolom 2 |)
          agar data baris & kolom dipahami secara presisi oleh embedder dan LLM.
 - DOCX : Ekstrak paragraf dan tabel via python-docx
 - TXT  : Baca langsung, encoding-safe
 """
 
+import re
+from collections import Counter
 from pathlib import Path
 from typing import Any
+
+# Baris yang hanya berisi nomor halaman: "12", "- 12 -", "Halaman 12", "Hal. 12 dari 40", "12/40"
+_POLA_NOMOR_HALAMAN = re.compile(
+    r"^[-–—\s]*(hal(aman)?\.?\s*)?\d{1,4}(\s*(/|dari)\s*\d{1,4})?[-–—\s]*$", re.IGNORECASE
+)
+_BARIS_TEPI = 3  # header/footer dicari di 3 baris teratas dan terbawah setiap halaman
+
+
+def _normalkan_baris(baris: str) -> str:
+    """
+    Kunci pembanding header/footer: angka di AWAL/AKHIR baris disamakan agar "Panduan KP - 3" =
+    "Panduan KP - 4". Angka di tengah kalimat tidak diubah supaya isi seperti "Bab 2 ..." tetap berbeda.
+    """
+    return re.sub(r"^\d+|\d+$", "#", " ".join(baris.split()).lower())
+
+
+def bersihkan_halaman(pages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """
+    Buang baris nomor halaman dan header/footer berulang dari hasil parse PDF.
+
+    - Baris yang hanya berisi nomor halaman selalu dibuang.
+    - Baris di 3 baris teratas/terbawah yang muncul di LEBIH dari separuh halaman dianggap
+      header/footer (hanya untuk dokumen >= 3 halaman agar dokumen pendek tidak terkikis).
+    - Baris tabel Markdown (diawali "|") tidak pernah dibuang.
+    Halaman yang menjadi kosong setelah dibersihkan ikut dibuang.
+    """
+    def _indeks_tepi(baris_halaman: list[str]) -> set[int]:
+        n = len(baris_halaman)
+        return {i for i in range(n) if i < _BARIS_TEPI or i >= n - _BARIS_TEPI}
+
+    def _tabel(baris: str) -> bool:
+        return baris.lstrip().startswith("|")
+
+    semua_baris = [p["text"].splitlines() for p in pages]
+    berulang: set[str] = set()
+    if len(pages) >= 3:
+        hitung = Counter(
+            k
+            for baris in semua_baris
+            for k in {_normalkan_baris(baris[i]) for i in _indeks_tepi(baris) if baris[i].strip() and not _tabel(baris[i])}
+        )
+        berulang = {k for k, n in hitung.items() if n > len(pages) / 2}
+
+    hasil = []
+    for page, baris in zip(pages, semua_baris):
+        tepi = _indeks_tepi(baris)
+        bersih = [
+            b for i, b in enumerate(baris)
+            if _tabel(b)
+            or not (_POLA_NOMOR_HALAMAN.match(b) or (i in tepi and _normalkan_baris(b) in berulang))
+        ]
+        teks = "\n".join(bersih).strip()
+        if teks:
+            hasil.append({**page, "text": teks})
+    return hasil
 
 
 def table_to_markdown(table: list[list[Any]]) -> str:
@@ -120,7 +178,7 @@ def parse_pdf(path: str) -> list[dict[str, Any]]:
                     }
                 )
 
-    return pages
+    return bersihkan_halaman(pages)
 
 
 def parse_docx(path: str) -> list[dict[str, Any]]:

@@ -17,7 +17,7 @@ from rag.embedder import embed_batch
 from rag import vectorstore
 from rag.retriever import retrieve
 from rag.generator import generate_answer_stream
-from db.database import add_document_record, delete_document_record
+from db.database import add_document_record, delete_document_record, update_document_version
 import config
 from config import CHUNK_SIZE, CHUNK_OVERLAP, TOP_K, EMBED_MODEL
 
@@ -43,6 +43,9 @@ def ingest_document(
     file_path: str,
     doc_id: str,
     doc_name: str,
+    judul: str,
+    kategori: str,
+    versi: int = 1,
     progress_callback: Optional[Callable[[str, float], None]] = None,
 ) -> int:
     """
@@ -59,6 +62,9 @@ def ingest_document(
         file_path:          Path file yang sudah disimpan ke disk
         doc_id:             UUID unik untuk dokumen ini
         doc_name:           Nama tampilan dokumen (nama file asli)
+        judul:              Judul dokumen yang diisi admin
+        kategori:           Kategori dokumen (salah satu config.KATEGORI_DOKUMEN)
+        versi:              Nomor versi dokumen (default 1)
         progress_callback:  fn(status_text: str, progress_pct: float)
 
     Returns:
@@ -73,6 +79,25 @@ def ingest_document(
         if progress_callback:
             progress_callback(msg, pct)
 
+    n = _indeks_dokumen(file_path, doc_id, doc_name, kategori, versi, _update)
+
+    # Step 5: Simpan metadata ke SQLite
+    _update("📝 Mencatat metadata dokumen...", 0.95)
+    add_document_record(doc_id, doc_name, file_path, n, judul, kategori, versi)
+
+    _update(f"✅ Selesai! {n} chunks dari '{doc_name}' berhasil diindeks.", 1.0)
+    return n
+
+
+def _indeks_dokumen(
+    file_path: str,
+    doc_id: str,
+    doc_name: str,
+    kategori: str,
+    versi: int,
+    _update: Callable[[str, float], None],
+) -> int:
+    """Langkah 1–4 ingest (parse → chunk → embed → ChromaDB). Return jumlah chunk."""
     # Step 1: Parse
     _update("📄 Parsing dokumen...", 0.05)
     pages = parse_document(file_path)
@@ -86,9 +111,9 @@ def ingest_document(
     chunks = chunk_pages(pages, chunk_size=CHUNK_SIZE, overlap=CHUNK_OVERLAP)
     if not chunks:
         raise ValueError("Tidak ada chunk yang dihasilkan dari dokumen.")
-    kategori = tebak_kategori(doc_name)
     for c in chunks:
         c["kategori"] = kategori
+        c["versi"] = versi
 
     # Step 3: Embed
     _update(f"🔢 Membuat embedding {len(chunks)} chunks via {EMBED_MODEL} (harap tunggu)...", 0.35)
@@ -98,13 +123,49 @@ def ingest_document(
     # Step 4: Simpan ke ChromaDB
     _update("💾 Menyimpan ke vector database (ChromaDB)...", 0.85)
     vectorstore.add_chunks(doc_id, chunks, embeddings)
-
-    # Step 5: Simpan metadata ke SQLite
-    _update("📝 Mencatat metadata dokumen...", 0.95)
-    add_document_record(doc_id, doc_name, file_path, len(chunks))
-
-    _update(f"✅ Selesai! {len(chunks)} chunks dari '{doc_name}' berhasil diindeks.", 1.0)
     return len(chunks)
+
+
+# ── Ganti Dokumen ─────────────────────────────────────────────────────────────
+
+def ganti_dokumen(
+    doc_id: str,
+    file_path: str,
+    doc_name: str,
+    judul: str,
+    kategori: str,
+    versi_baru: int,
+) -> int:
+    """
+    Ganti dokumen dengan versi baru secara aman (doc_id dan kategori tetap).
+
+    Urutan: indeks versi baru → hapus chunk versi lama → perbarui record SQLite.
+    Bila parse/embed gagal, belum ada yang ditulis sehingga versi lama utuh. Bila penghapusan
+    versi lama gagal, chunk versi baru dibuang lalu error diteruskan.
+
+    Returns:
+        Jumlah chunk versi baru
+
+    Raises:
+        ValueError: Jika dokumen baru tidak mengandung teks
+    """
+    n = _indeks_dokumen(file_path, doc_id, doc_name, kategori, versi_baru, lambda m, p: None)
+    try:
+        vectorstore.delete_document(doc_id, sisakan_versi=versi_baru)
+    except Exception:
+        # Versi lama masih ada: buang chunk versi baru agar dokumen kembali ke keadaan lama
+        try:
+            vs = vectorstore.get_vectorstore()
+            baru = vs.get(where={"$and": [{"doc_id": doc_id}, {"versi": versi_baru}]})
+            if baru.get("ids"):
+                vs.delete(ids=baru["ids"])
+        except Exception:
+            pass
+        raise
+    finally:
+        vectorstore.reset_collection_cache()
+    update_document_version(doc_id, doc_name, file_path, n, judul, versi_baru)
+    return n
 
 
 # ── Delete ────────────────────────────────────────────────────────────────────
@@ -151,6 +212,7 @@ def query_rag(
     top_k: int = TOP_K,
     riwayat: Optional[list[dict[str, str]]] = None,
     mode: Optional[str] = None,
+    kategori: Optional[str] = None,
 ) -> dict[str, Any]:
     """
     Pipeline query RAG sesuai RETRIEVAL_MODE (config.py) atau argumen `mode`.
@@ -159,6 +221,7 @@ def query_rag(
     - "agentic" : agen memilih tool; jawaban diperiksa guard sebelum dikirim, sehingga
                   jawaban dikirim utuh (tidak token per token).
     Kedua mode memakai fungsi retrieval yang sama (rag.retriever.retrieve).
+    `kategori` adalah pilihan mahasiswa; "Semua" atau None = retrieval tanpa filter kategori.
 
     Returns:
         {
@@ -172,11 +235,12 @@ def query_rag(
         }
     """
     mode = mode or config.RETRIEVAL_MODE
+    kategori = None if kategori == "Semua" else kategori
 
     if mode == "agentic":
         from rag.agent import jalankan_agen  # impor lokal: mode linier tidak memuat LangGraph
 
-        hasil = jalankan_agen(user_question, riwayat=riwayat)
+        hasil = jalankan_agen(user_question, riwayat=riwayat, kategori=kategori)
         chunks = hasil["hasil_retrieval"]
         return {
             "answer_stream":   iter([hasil["jawaban"]]),
@@ -189,9 +253,9 @@ def query_rag(
         }
 
     # Mode linier (baseline): retrieve-then-generate, tanpa tool calling
-    chunks = retrieve(user_question, top_k=top_k)
+    chunks = retrieve(user_question, top_k=top_k, kategori=kategori)
     answer_stream: Generator[str, None, None] = generate_answer_stream(
-        user_question, chunks, riwayat=riwayat
+        user_question, chunks, riwayat=riwayat, kategori=kategori
     )
     return {
         "answer_stream":   answer_stream,

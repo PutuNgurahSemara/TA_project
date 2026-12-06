@@ -18,21 +18,34 @@ from config import OLLAMA_BASE_URL, LLM_MODEL
 # ── System Prompt ─────────────────────────────────────────────────────────────
 PENOLAKAN_STANDAR = (
     "Maaf, saya hanya dapat menjawab pertanyaan seputar Tugas Akhir, Kerja Praktik, "
-    "dan Magang berdasarkan dokumen pedoman yang tersedia."
+    "Magang, Inovasi Sosial, dan Capstone berdasarkan dokumen pedoman yang tersedia."
 )
+CAKUPAN = "Tugas Akhir (TA), Kerja Praktik (KP), Magang, Inovasi Sosial (Insos), dan Capstone"
 TIDAK_DITEMUKAN = "Maaf, informasi tersebut tidak ditemukan dalam dokumen yang tersedia."
 
-SYSTEM_PROMPT = f"""Kamu adalah asisten AI yang menjawab pertanyaan mahasiswa tentang Tugas Akhir (TA), Kerja Praktik (KP), dan Magang berdasarkan dokumen pedoman.
+SYSTEM_PROMPT = f"""Kamu adalah asisten AI yang menjawab pertanyaan mahasiswa tentang {CAKUPAN} berdasarkan dokumen pedoman.
 
 ATURAN WAJIB:
 1. Jawab HANYA berdasarkan informasi yang ada dalam konteks dokumen yang diberikan.
 2. Jika informasi tidak ditemukan dalam konteks, jawab persis: "{TIDAK_DITEMUKAN}"
-3. Jika pertanyaan di luar cakupan TA, KP, dan Magang, jawab persis: "{PENOLAKAN_STANDAR}"
+3. Jika pertanyaan di luar cakupan TA, KP, Magang, Insos, dan Capstone, jawab persis: "{PENOLAKAN_STANDAR}"
 4. JANGAN mengarang, menambah, atau mengasumsikan informasi di luar konteks.
 5. Sertakan nama dokumen dan kutipan singkat sumber pada jawaban, contoh: (Sumber: <nama dokumen>, hal. <n>: "<kutipan>").
 6. Jawab dalam Bahasa Indonesia yang jelas, ringkas, dan profesional.
 7. Jika menyebutkan daftar jenis, kategori, klasifikasi, atau poin-poin, SELALU gunakan format bullet list markdown (- ...) atau nomor (1., 2., ...) secara konsisten untuk setiap item agar terstruktur rapi.
 """
+
+
+
+def keterangan_kategori(kategori: Optional[str]) -> str:
+    """Baris tambahan system prompt: kategori dokumen yang sedang dipilih mahasiswa (None = semua)."""
+    if not kategori:
+        return "\nKATEGORI DIPILIH: Semua kategori dokumen."
+    return (
+        f"\nKATEGORI DIPILIH: {kategori}. Dokumen yang dicari hanya dari kategori {kategori}. "
+        "Jika pertanyaan jelas tentang kategori lain, sarankan mahasiswa mengganti pilihan kategori."
+    )
+
 
 _llm: Optional[ChatOllama] = None
 
@@ -110,9 +123,11 @@ def generate_answer_stream(
     question: str,
     chunks: list[dict[str, Any]],
     riwayat: Optional[list[dict[str, str]]] = None,
+    kategori: Optional[str] = None,
 ) -> Generator[str, None, None]:
     """
     Panggil LLM Ollama via LangChain secara streaming, yield token jawaban satu per satu.
+    `kategori` (None = semua) disebutkan di system prompt.
 
     Yields:
         Token/kata jawaban secara real-time
@@ -120,7 +135,7 @@ def generate_answer_stream(
     llm = get_llm()
     user_content = build_prompt(question, chunks)
     messages = [
-        SystemMessage(content=SYSTEM_PROMPT),
+        SystemMessage(content=SYSTEM_PROMPT + keterangan_kategori(kategori)),
         *riwayat_ke_messages(riwayat),
         HumanMessage(content=user_content),
     ]

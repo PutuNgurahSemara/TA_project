@@ -1,0 +1,30 @@
+{
+  "kegiatan": {
+    "TA": {
+      "nama": "Tugas Akhir",
+      "syarat": [
+        {"id": "sks_lulus", "nama": "SKS lulus", "data": "jumlah SKS lulus", "jenis": "minimal", "nilai": 120, "satuan": "SKS"},
+        {"id": "prasyarat_lulus", "nama": "Mata kuliah prasyarat TA lulus minimal nilai C", "data": "apakah mata kuliah prasyarat TA sudah lulus minimal nilai C", "jenis": "pernyataan"}
+      ],
+      "mata_kuliah_prasyarat": [],
+      "catatan": "Daftar mata kuliah prasyarat TA belum tercantum di panduan. Konfirmasikan daftar prasyarat kepada dosen pembimbing atau koordinator TA.",
+      "sumber": "Panduan TA Program Studi Sistem Informasi 2026"
+    },
+    "KP": {
+      "nama": "Kerja Praktik",
+      "syarat": [
+        {"id": "sks_lulus", "nama": "SKS lulus (saat pengajuan dan sebelum berangkat ke mitra)", "data": "jumlah SKS lulus", "jenis": "minimal", "nilai": 72, "satuan": "SKS"}
+      ],
+      "sumber": "Panduan Kerja Praktik ITK 2025"
+    },
+    "Magang": {
+      "nama": "Magang",
+      "syarat": [
+        {"id": "semester", "nama": "Semester", "data": "semester saat ini", "jenis": "minimal", "nilai": 4, "satuan": ""},
+        {"id": "sks_lulus", "nama": "SKS lulus", "data": "jumlah SKS lulus", "jenis": "minimal", "nilai": 60, "satuan": "SKS"},
+        {"id": "ipk", "nama": "IPK", "data": "IPK", "jenis": "minimal", "nilai": 3.00, "satuan": ""}
+      ],
+      "sumber": "Panduan Magang Keprofesian ITK 2025"
+    }
+  }
+}

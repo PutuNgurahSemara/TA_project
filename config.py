@@ -31,6 +31,16 @@ RETRIEVAL_MODE: str = os.getenv("RETRIEVAL_MODE", "linier").strip().lower()
 if RETRIEVAL_MODE not in ("linier", "agentic"):
     raise ValueError(f"RETRIEVAL_MODE harus 'linier' atau 'agentic', bukan '{RETRIEVAL_MODE}'.")
 
+# ── Kategori Dokumen ─────────────────────────────────────────
+# Satu sumber kebenaran kategori dokumen (dipakai backend & frontend).
+KATEGORI_DOKUMEN: list[str] = ["TA", "KP", "Magang", "Insos", "Capstone"]
+
+# ── Antrean LLM ──────────────────────────────────────────────
+# Jumlah pemanggilan LLM yang berjalan bersamaan; permintaan lain menunggu (tidak ditolak).
+LLM_MAX_CONCURRENT: int = int(os.getenv("LLM_MAX_CONCURRENT", "1"))
+if LLM_MAX_CONCURRENT < 1:
+    raise ValueError(f"LLM_MAX_CONCURRENT minimal 1, bukan {LLM_MAX_CONCURRENT}.")
+
 # ── Log Evaluasi ─────────────────────────────────────────────
 # Jika True, setiap pertanyaan dicatat ke tabel SQLite `eval_log` (tanpa teks pertanyaan/data mahasiswa).
 EVAL_LOGGING: bool = os.getenv("EVAL_LOGGING", "false").lower() == "true"

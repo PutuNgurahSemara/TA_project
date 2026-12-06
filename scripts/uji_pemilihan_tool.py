@@ -26,7 +26,7 @@ from langchain_ollama import ChatOllama  # noqa: E402
 import config  # noqa: E402
 from rag.agent import jalankan_agen  # noqa: E402
 
-# (pertanyaan, tool yang diharapkan atau None = tanpa tool, kategori retrieve yang diharapkan)
+# (pertanyaan, tool yang diharapkan atau None = tanpa tool, kategori pilihan mahasiswa atau None = Semua)
 # Metrik "longgar": tool yang diharapkan ikut dipanggil (None: tidak ada tool sama sekali).
 # Metrik "ketat"  : daftar tool yang dipanggil persis [tool yang diharapkan] (None: []).
 KASUS = [
@@ -54,11 +54,11 @@ def main() -> None:
         sys.exit(f"Ollama tidak dapat dihubungi di {config.OLLAMA_BASE_URL}. Jalankan Ollama terlebih dahulu.")
 
     llm = ChatOllama(base_url=config.OLLAMA_BASE_URL, model=args.model, reasoning=False, temperature=0)
-    hasil_semua, tepat_longgar, tepat_ketat, tepat_kategori, jumlah_kategori = [], 0, 0, 0, 0
+    hasil_semua, tepat_longgar, tepat_ketat = [], 0, 0
 
-    for no, (pertanyaan, tool_harap, kategori_harap) in enumerate(KASUS, 1):
+    for no, (pertanyaan, tool_harap, kategori) in enumerate(KASUS, 1):
         mulai = time.perf_counter()
-        hasil = jalankan_agen(pertanyaan, llm=llm)
+        hasil = jalankan_agen(pertanyaan, llm=llm, kategori=kategori)
         latensi = round((time.perf_counter() - mulai) * 1000)
 
         dipanggil = hasil["tool_dipanggil"]
@@ -67,17 +67,9 @@ def main() -> None:
         tepat_longgar += benar
         tepat_ketat += ketat
 
-        kategori_ok = None
-        if kategori_harap:
-            jumlah_kategori += 1
-            argumen = next((a["argumen"] for a in hasil["argumen_tool"] if a["nama"] == "retrieve_dokumen"), {})
-            kategori_ok = argumen.get("kategori") == kategori_harap
-            tepat_kategori += kategori_ok
-
         print(f"\n[{no}] {pertanyaan}")
         print(f"    diharapkan: {tool_harap or '(tanpa tool)'} | dipanggil: {hasil['tool_dipanggil'] or '(tanpa tool)'} "
               f"| {'BENAR' if benar else 'SALAH'}{' (ada tool tambahan)' if benar and not ketat else ''}"
-              + (f" | kategori {'BENAR' if kategori_ok else 'SALAH'}" if kategori_ok is not None else "")
               + f" | guard={hasil['guard_aktif']} | {latensi} ms")
         print(f"    argumen: {hasil['argumen_tool']}")
         print(f"    jawaban: {hasil['jawaban'][:300]!r}")
@@ -85,7 +77,7 @@ def main() -> None:
         hasil_semua.append({
             "no": no, "pertanyaan": pertanyaan, "tool_diharapkan": tool_harap,
             "tool_dipanggil": hasil["tool_dipanggil"], "argumen_tool": hasil["argumen_tool"],
-            "tool_benar": benar, "tool_benar_ketat": ketat, "kategori_benar": kategori_ok, "guard_aktif": hasil["guard_aktif"],
+            "tool_benar": benar, "tool_benar_ketat": ketat, "kategori": kategori or "Semua", "guard_aktif": hasil["guard_aktif"],
             "latensi_ms": latensi, "jawaban": hasil["jawaban"],
         })
 
@@ -93,7 +85,6 @@ def main() -> None:
         "model": args.model,
         "ketepatan_tool_longgar": f"{tepat_longgar}/{len(KASUS)}",
         "ketepatan_tool_ketat": f"{tepat_ketat}/{len(KASUS)}",
-        "ketepatan_kategori": f"{tepat_kategori}/{jumlah_kategori}",
         "rata_latensi_ms": round(sum(h["latensi_ms"] for h in hasil_semua) / len(hasil_semua)),
     }
     print("\n=== RINGKASAN ===", json.dumps(ringkasan, ensure_ascii=False))

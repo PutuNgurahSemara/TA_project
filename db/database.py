@@ -8,6 +8,10 @@ Tabel:
    file_path   TEXT               — Path file yang disimpan
    upload_date TEXT               — ISO-8601 timestamp
    chunk_count INTEGER            — Jumlah chunk yang diindeks
+   judul       TEXT               — Judul dokumen yang diisi admin
+   kategori    TEXT               — Salah satu KATEGORI_DOKUMEN
+   versi       INTEGER            — Nomor versi dokumen (mulai 1)
+   tanggal_pembaruan TEXT         — ISO-8601 timestamp versi terakhir
 
 3. eval_log (hanya diisi bila EVAL_LOGGING=True; tanpa teks pertanyaan/data mahasiswa)
    id              INTEGER PRIMARY KEY AUTOINCREMENT
@@ -18,6 +22,7 @@ Tabel:
    hasil_retrieval TEXT     — JSON list {chunk_id, peringkat, panggilan}
    latensi_ms      INTEGER  — latensi total permintaan
    guard_aktif     INTEGER  — 1 jika jawaban agentic diganti penolakan standar
+   kategori        TEXT     — kategori pilihan mahasiswa (termasuk "Semua")
 
 2. admins
    id            INTEGER PRIMARY KEY AUTOINCREMENT
@@ -62,6 +67,16 @@ def initialize_db() -> None:
             )
             """
         )
+        # Migrasi ringan: tambah kolom baru agar data.db lama tetap bisa dipakai
+        kolom_ada = {r["name"] for r in conn.execute("PRAGMA table_info(documents)")}
+        for nama, tipe in [
+            ("judul", "TEXT"),
+            ("kategori", "TEXT"),
+            ("versi", "INTEGER DEFAULT 1"),
+            ("tanggal_pembaruan", "TEXT"),
+        ]:
+            if nama not in kolom_ada:
+                conn.execute(f"ALTER TABLE documents ADD COLUMN {nama} {tipe}")
         # Tabel admin
         conn.execute(
             """
@@ -89,6 +104,9 @@ def initialize_db() -> None:
             )
             """
         )
+        kolom_log = {r["name"] for r in conn.execute("PRAGMA table_info(eval_log)")}
+        if "kategori" not in kolom_log:
+            conn.execute("ALTER TABLE eval_log ADD COLUMN kategori TEXT")
         conn.commit()
 
     # Seed akun Super Admin awal jika tabel admins masih kosong
@@ -126,16 +144,44 @@ def add_document_record(
     name: str,
     file_path: str,
     chunk_count: int,
+    judul: Optional[str] = None,
+    kategori: Optional[str] = None,
+    versi: int = 1,
 ) -> None:
     """Tambah atau ganti record dokumen."""
+    sekarang = datetime.now().isoformat()
     with _get_conn() as conn:
         conn.execute(
             """
             INSERT OR REPLACE INTO documents
-                (id, name, file_path, upload_date, chunk_count)
-            VALUES (?, ?, ?, ?, ?)
+                (id, name, file_path, upload_date, chunk_count,
+                 judul, kategori, versi, tanggal_pembaruan)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (doc_id, name, file_path, datetime.now().isoformat(), chunk_count),
+            (doc_id, name, file_path, sekarang, chunk_count,
+             judul, kategori, versi, sekarang),
+        )
+        conn.commit()
+
+
+def update_document_version(
+    doc_id: str,
+    name: str,
+    file_path: str,
+    chunk_count: int,
+    judul: str,
+    versi: int,
+) -> None:
+    """Catat versi baru dokumen (ganti dokumen). upload_date dan kategori tidak berubah."""
+    with _get_conn() as conn:
+        conn.execute(
+            """
+            UPDATE documents
+               SET name = ?, file_path = ?, chunk_count = ?, judul = ?, versi = ?,
+                   tanggal_pembaruan = ?
+             WHERE id = ?
+            """,
+            (name, file_path, chunk_count, judul, versi, datetime.now().isoformat(), doc_id),
         )
         conn.commit()
 
@@ -279,6 +325,7 @@ def add_eval_log(
     hasil_retrieval: list[dict[str, Any]],
     latensi_ms: int,
     guard_aktif: bool,
+    kategori: Optional[str] = None,
 ) -> None:
     """
     Catat satu pertanyaan ke eval_log (untuk MRR, Recall@k, ketepatan tool, latensi).
@@ -293,8 +340,9 @@ def add_eval_log(
         conn.execute(
             """
             INSERT INTO eval_log
-                (waktu, id_pertanyaan, mode, tool_dipanggil, hasil_retrieval, latensi_ms, guard_aktif)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+                (waktu, id_pertanyaan, mode, tool_dipanggil, hasil_retrieval, latensi_ms, guard_aktif,
+                 kategori)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 datetime.now().isoformat(),
@@ -304,6 +352,7 @@ def add_eval_log(
                 json.dumps(ringkas),
                 latensi_ms,
                 int(guard_aktif),
+                kategori,
             ),
         )
         conn.commit()

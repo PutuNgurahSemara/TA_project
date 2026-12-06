@@ -15,6 +15,9 @@ let isStreaming = false;
 // Riwayat percakapan hanya di memori tab (hilang saat halaman ditutup), maks 6 pesan terakhir
 const MAKS_RIWAYAT = 6;
 let riwayat = [];
+// Kategori dokumen pilihan mahasiswa; wajib dipilih sebelum pesan pertama bisa dikirim
+const kategoriBar = document.getElementById("kategoriBar");
+let kategoriDipilih = "";
 
 // ── Robust Markdown Parser (Zero Dependencies) ───────────────
 function formatInline(text) {
@@ -139,8 +142,45 @@ function renderMarkdown(raw) {
 chatInput.addEventListener("input", () => {
   chatInput.style.height = "auto";
   chatInput.style.height = Math.min(chatInput.scrollHeight, 180) + "px";
-  btnSend.disabled = chatInput.value.trim().length === 0 || isStreaming;
+  perbaruiTombolKirim();
 });
+
+function perbaruiTombolKirim() {
+  btnSend.disabled = !kategoriDipilih || chatInput.value.trim().length === 0 || isStreaming;
+  kategoriBar.querySelectorAll(".kategori-chip").forEach(b => b.disabled = isStreaming);
+}
+
+// ── Pilihan Kategori ──────────────────────────────────────────
+function renderKategori(daftar) {
+  if (kategoriBar.children.length || !daftar) return;
+  daftar.forEach(k => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "kategori-chip";
+    btn.textContent = k;
+    btn.setAttribute("aria-pressed", "false");
+    btn.addEventListener("click", () => pilihKategori(k));
+    kategoriBar.appendChild(btn);
+  });
+}
+
+function pilihKategori(k) {
+  if (k === kategoriDipilih || isStreaming) return;
+  // Ganti kategori di tengah percakapan: riwayat lama tidak relevan untuk kategori baru
+  if (riwayat.length || chatList.querySelector(".message-row")) {
+    bersihkanPercakapan();
+    showToast(`Kategori diganti ke ${k}. Riwayat percakapan dikosongkan.`);
+  }
+  kategoriDipilih = k;
+  kategoriBar.querySelectorAll(".kategori-chip").forEach(b => {
+    b.setAttribute("aria-pressed", String(b.textContent === k));
+  });
+  chatInput.placeholder = k === "Semua"
+    ? "Tanyakan sesuatu seputar semua dokumen..."
+    : `Tanyakan sesuatu seputar ${k}...`;
+  perbaruiTombolKirim();
+  chatInput.focus();
+}
 
 chatInput.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey) {
@@ -163,6 +203,7 @@ async function checkHealth() {
     const res = await fetch(API_BASE + "/api/health");
     if (!res.ok) throw new Error();
     const data = await res.json();
+    renderKategori(data.kategori_chat);
     const dot = statusIndicator.querySelector(".status-dot");
     if (data.ollama && data.ollama.connected) {
       dot.className = "status-dot";
@@ -320,9 +361,13 @@ function createAssistantMessage() {
 async function sendMessage() {
   const question = chatInput.value.trim();
   if (!question || isStreaming) return;
+  if (!kategoriDipilih) {
+    showToast("Pilih kategori terlebih dahulu.");
+    return;
+  }
 
   isStreaming = true;
-  btnSend.disabled = true;
+  perbaruiTombolKirim();
   chatInput.value = "";
   chatInput.style.height = "auto";
 
@@ -357,7 +402,7 @@ async function sendMessage() {
         "Content-Type": "application/json",
         "X-Access-Key": accessKey,
       },
-      body: JSON.stringify({ question: question, riwayat: riwayat }),
+      body: JSON.stringify({ question: question, riwayat: riwayat, kategori: kategoriDipilih }),
     });
 
     if (!res.ok) {
@@ -485,7 +530,7 @@ async function sendMessage() {
   } finally {
     clearInterval(timerInterval);
     isStreaming = false;
-    btnSend.disabled = chatInput.value.trim().length === 0;
+    perbaruiTombolKirim();
     chatInput.focus();
   }
 }
@@ -525,13 +570,17 @@ function renderSources(sources, container, chipsContainer, excerptCard) {
 }
 
 // ── Clear Chat ────────────────────────────────────────────────
-btnClearChat.addEventListener("click", () => {
+function bersihkanPercakapan() {
   riwayat = [];
   chatList.innerHTML = "";
   if (heroGreeting) {
     chatList.appendChild(heroGreeting);
     heroGreeting.style.display = "flex";
   }
+}
+
+btnClearChat.addEventListener("click", () => {
+  bersihkanPercakapan();
   showToast("Percakapan telah dibersihkan.");
 });
 

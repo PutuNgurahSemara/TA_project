@@ -6,13 +6,14 @@ import pytest
 
 import config
 from rag.pipeline import tebak_kategori
-from rag.tools import KETERANGAN_KOSONG, retrieve_dokumen
+from rag.tools import KETERANGAN_KOSONG, buat_retrieve_dokumen
 
 AMBANG = config.RELEVANCE_MAX_DISTANCE
 
 
-def panggil(**argumen) -> dict:
-    return json.loads(retrieve_dokumen.invoke(argumen))
+def panggil(kategori=None, **argumen) -> dict:
+    """Kategori dikunci saat tool dibuat (pilihan mahasiswa), bukan argumen dari LLM."""
+    return json.loads(buat_retrieve_dokumen(kategori).invoke(argumen))
 
 
 def test_filter_kategori(toko):

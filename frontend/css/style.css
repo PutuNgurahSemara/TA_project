@@ -662,6 +662,55 @@ body {
   color: var(--text-muted);
 }
 
+/* Pilihan kategori dokumen di atas kotak input chat */
+.kategori-wrapper {
+  width: 100%;
+  max-width: var(--max-content-width);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.kategori-label {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.kategori-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kategori-chip {
+  background: transparent;
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.kategori-chip:hover:not(:disabled) {
+  border-color: var(--accent-blue);
+}
+
+.kategori-chip[aria-pressed="true"] {
+  background: var(--accent-blue);
+  border-color: var(--accent-blue);
+  color: #121314;
+  font-weight: 600;
+}
+
+.kategori-chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .disclaimer-text {
   font-size: 0.74rem;
   color: var(--text-muted);
@@ -908,6 +957,38 @@ body {
 
 .btn-primary:hover {
   background: var(--accent-blue-hover);
+}
+
+.btn-primary:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Form unggah dokumen (judul & kategori) */
+.upload-form {
+  margin-top: 16px;
+}
+
+/* Baris judul kategori di daftar dokumen */
+.doc-table tr.kategori-row td {
+  background: rgba(66, 133, 244, 0.06);
+  color: var(--accent-blue);
+  font-weight: 600;
+  padding: 10px 16px;
+}
+
+.doc-table tr.kategori-row td span {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+/* Kartu statistik jumlah dokumen per kategori */
+.stat-kategori {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
 }
 
 /* Toast Notifications */

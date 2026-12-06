@@ -122,6 +122,10 @@
               <div class="stat-value" id="statChunkCount">0</div>
             </div>
             <div class="stat-card">
+              <div class="stat-label">Dokumen per Kategori</div>
+              <div id="statPerKategori" class="stat-kategori">-</div>
+            </div>
+            <div class="stat-card">
               <div class="stat-label">Model Embedding</div>
               <div class="stat-value" id="statEmbedModel" style="font-size: 1.3rem; font-weight: 500; margin-top: 4px;">-</div>
             </div>
@@ -139,11 +143,27 @@
             </h2>
 
             <input type="file" id="fileInput" accept=".pdf,.docx,.txt" style="display:none;">
+            <input type="file" id="gantiFileInput" accept=".pdf,.docx,.txt" style="display:none;">
             <div class="dropzone" id="dropzone">
               <div class="dropzone-icon">📄</div>
-              <div class="dropzone-text"><strong>Klik untuk memilih file</strong> atau seret dan lepas file di sini</div>
+              <div class="dropzone-text" id="dropzoneText"><strong>Klik untuk memilih file</strong> atau seret dan lepas file di sini</div>
               <div class="dropzone-hint">Mendukung file PDF, DOCX, dan TXT (Maks. 200MB)</div>
             </div>
+
+            <form id="uploadForm" class="upload-form">
+              <div class="form-group">
+                <label class="form-label" for="judulInput">Judul Dokumen</label>
+                <input type="text" id="judulInput" class="form-input" maxlength="200" required
+                       placeholder="mis. Panduan Kerja Praktik 2026">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="kategoriInput">Kategori</label>
+                <select id="kategoriInput" class="form-input" required style="cursor: pointer;">
+                  <option value="">Pilih kategori...</option>
+                </select>
+              </div>
+              <button type="submit" id="btnUpload" class="btn-primary" disabled>Unggah Dokumen</button>
+            </form>
 
             <div class="progress-container" id="progressContainer">
               <div class="progress-label">
@@ -173,15 +193,17 @@
               <table class="doc-table">
                 <thead>
                   <tr>
+                    <th>Judul</th>
                     <th>Nama File</th>
-                    <th>Tanggal Unggah</th>
+                    <th>Versi</th>
+                    <th>Tanggal Pembaruan</th>
                     <th>Jumlah Chunk</th>
                     <th>Aksi</th>
                   </tr>
                 </thead>
                 <tbody id="docTableBody">
                   <tr>
-                    <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 30px;">
+                    <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 30px;">
                       Memuat dokumen...
                     </td>
                   </tr>
