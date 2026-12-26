@@ -44,7 +44,9 @@ from db.database import (
     update_admin,
     delete_admin,
     count_superadmins,
+    set_setting,
 )
+from rag.generator import get_llm_model
 from rag.pipeline import delete_document, ganti_dokumen, ingest_document, query_rag
 from backend.security import InMemoryRateLimiter, get_client_ip
 
@@ -178,6 +180,10 @@ class CreateUserRequest(BaseModel):
     role: str = "admin"  # "superadmin" atau "admin"
 
 
+class ModelRequest(BaseModel):
+    model: str = Field(..., min_length=1, max_length=200)
+
+
 class UpdateUserRequest(BaseModel):
     role: Optional[str] = None
     password: Optional[str] = None
@@ -203,7 +209,7 @@ def get_health():
         "status": "online",
         "ollama": {
             "connected": ollama_ok,
-            "llm_model": config.LLM_MODEL,
+            "llm_model": get_llm_model(),
             "embed_model": config.EMBED_MODEL,
         },
         "database": {
@@ -444,6 +450,36 @@ def remove_admin_user(user_id: int, current_user: dict = Depends(require_superad
 
     delete_admin(user_id)
     return {"success": True, "message": f"Akun '{target['username']}' berhasil dihapus."}
+
+
+# ── Model LLM (Admin & Superadmin) ──────────────────────────────────────────
+
+def _model_lokal() -> list[str]:
+    """Daftar model chat yang terpasang di Ollama lokal (model embedding disembunyikan)."""
+    import requests
+
+    try:
+        r = requests.get(f"{config.OLLAMA_BASE_URL}/api/tags", timeout=5)
+        r.raise_for_status()
+    except Exception:
+        raise HTTPException(status_code=503, detail="Tidak bisa terhubung ke Ollama.")
+    embed = config.EMBED_MODEL.split(":")[0]
+    return sorted(m["name"] for m in r.json().get("models", []) if m["name"].split(":")[0] != embed)
+
+
+@app.get("/api/admin/models")
+def list_models(_: dict = Depends(require_admin)):
+    """Model yang bisa dipilih admin beserta model yang sedang aktif."""
+    return {"models": _model_lokal(), "active": get_llm_model()}
+
+
+@app.put("/api/admin/model")
+def set_model(body: ModelRequest, _: dict = Depends(require_admin)):
+    """Ganti model LLM untuk semua pengguna; hanya model yang terpasang di Ollama lokal."""
+    if body.model not in _model_lokal():
+        raise HTTPException(status_code=400, detail="Model tidak tersedia di Ollama lokal.")
+    set_setting("llm_model", body.model)
+    return {"success": True, "active": body.model}
 
 
 # ── Document Endpoints (Accessible by Admin & Superadmin) ─────────────────────

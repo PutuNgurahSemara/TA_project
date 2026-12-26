@@ -24,6 +24,8 @@ Tabel:
    guard_aktif     INTEGER  — 1 jika jawaban agentic diganti penolakan standar
    kategori        TEXT     — kategori pilihan mahasiswa (termasuk "Semua")
 
+4. settings  — key TEXT PRIMARY KEY, value TEXT (mis. 'llm_model' pilihan admin)
+
 2. admins
    id            INTEGER PRIMARY KEY AUTOINCREMENT
    username      TEXT UNIQUE NOT NULL
@@ -107,6 +109,8 @@ def initialize_db() -> None:
         kolom_log = {r["name"] for r in conn.execute("PRAGMA table_info(eval_log)")}
         if "kategori" not in kolom_log:
             conn.execute("ALTER TABLE eval_log ADD COLUMN kategori TEXT")
+        # Pengaturan global yang diubah admin lewat dashboard (mis. model LLM)
+        conn.execute("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         conn.commit()
 
     # Seed akun Super Admin awal jika tabel admins masih kosong
@@ -135,6 +139,24 @@ def _seed_initial_superadmin() -> None:
             )
             conn.commit()
             print(f"[*] Akun Super Admin awal otomatis dibuat: '{username}' (role: superadmin)")
+
+
+# ── Pengaturan ───────────────────────────────────────────────────────────────
+
+def get_setting(key: str) -> Optional[str]:
+    with _get_conn() as conn:
+        row = conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+    return row["value"] if row else None
+
+
+def set_setting(key: str, value: str) -> None:
+    with _get_conn() as conn:
+        conn.execute(
+            "INSERT INTO settings (key, value) VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, value),
+        )
+        conn.commit()
 
 
 # ── Operasi Dokumen ──────────────────────────────────────────────────────────

@@ -14,6 +14,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from config import OLLAMA_BASE_URL, LLM_MODEL
+from db.database import get_setting
 
 # ── System Prompt ─────────────────────────────────────────────────────────────
 PENOLAKAN_STANDAR = (
@@ -50,15 +51,21 @@ def keterangan_kategori(kategori: Optional[str]) -> str:
 _llm: Optional[ChatOllama] = None
 
 
+def get_llm_model() -> str:
+    """Model LLM aktif: pilihan admin (tabel settings), atau LLM_MODEL dari config bila belum diatur."""
+    return get_setting("llm_model") or LLM_MODEL
+
+
 def get_llm() -> ChatOllama:
     """
-    Inisialisasi singleton ChatOllama dari LangChain.
+    Singleton ChatOllama dari LangChain; dibuat ulang bila admin mengganti model.
     """
     global _llm
-    if _llm is None:
+    model = get_llm_model()
+    if _llm is None or _llm.model != model:
         _llm = ChatOllama(
             base_url=OLLAMA_BASE_URL,
-            model=LLM_MODEL,
+            model=model,
             reasoning=False,
             temperature=0.1,
             top_p=0.9,

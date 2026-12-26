@@ -14,7 +14,7 @@ load_dotenv(BASE_DIR / ".env")
 
 # ── Ollama ──────────────────────────────────────────────────
 OLLAMA_BASE_URL: str = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
-LLM_MODEL: str      = os.getenv("LLM_MODEL", "qwen2.5:3b")
+LLM_MODEL: str      = os.getenv("LLM_MODEL", "qwen3.5:9b")
 EMBED_MODEL: str    = os.getenv("EMBED_MODEL", "bge-m3")
 
 # ── RAG Parameters ──────────────────────────────────────────

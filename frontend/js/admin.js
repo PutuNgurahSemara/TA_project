@@ -131,6 +131,7 @@ function showDashboard() {
   }
 
   loadStats();
+  loadModels();
   loadDocuments();
 }
 
@@ -229,6 +230,48 @@ async function loadStats() {
     console.error("Gagal memuat stats:", e);
   }
 }
+
+// ── Model LLM (berlaku untuk semua pengguna) ────────────────
+const modelSelect = document.getElementById("modelSelect");
+
+async function loadModels() {
+  try {
+    const res = await fetch(API_BASE + "/api/admin/models", { headers: getAuthHeaders() });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Gagal memuat model.");
+    const models = data.models.includes(data.active) ? data.models : [data.active, ...data.models];
+    modelSelect.innerHTML = models
+      .map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`)
+      .join("");
+    modelSelect.value = data.active;
+    modelSelect.dataset.active = data.active;
+    modelSelect.disabled = false;
+  } catch (e) {
+    modelSelect.innerHTML = `<option>${escapeHtml(e.message)}</option>`;
+    modelSelect.disabled = true;
+  }
+}
+
+modelSelect.addEventListener("change", async () => {
+  const model = modelSelect.value;
+  modelSelect.disabled = true;
+  try {
+    const res = await fetch(API_BASE + "/api/admin/model", {
+      method: "PUT",
+      headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify({ model }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Gagal mengganti model.");
+    modelSelect.dataset.active = model;
+    showToast(`Model jawaban diganti ke ${model}.`);
+  } catch (e) {
+    modelSelect.value = modelSelect.dataset.active;
+    showToast(e.message);
+  } finally {
+    modelSelect.disabled = false;
+  }
+});
 
 async function loadDocuments() {
   try {
