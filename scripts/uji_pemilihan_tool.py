@@ -24,23 +24,32 @@ import requests  # noqa: E402
 from langchain_ollama import ChatOllama  # noqa: E402
 
 import config  # noqa: E402
-from rag.agent import jalankan_agen  # noqa: E402
+from rag.agent import ARAHAN_KATEGORI, jalankan_agen  # noqa: E402
 
 # (pertanyaan, tool yang diharapkan atau None = tanpa tool, kategori pilihan mahasiswa atau None = Semua)
 # Metrik "longgar": tool yang diharapkan ikut dipanggil (None: tidak ada tool sama sekali).
 # Metrik "ketat"  : daftar tool yang dipanggil persis [tool yang diharapkan] (None: []).
+# Kasus di JAWABAN_HARAP juga harus berakhir dengan teks tersebut agar dihitung tepat.
 KASUS = [
     ("Apa saja syarat untuk mendaftar kerja praktik?", "retrieve_dokumen", "KP"),
     ("Bagaimana struktur proposal tugas akhir?", "retrieve_dokumen", "TA"),
     ("Bagaimana prosedur pendaftaran magang keprofesian?", "retrieve_dokumen", "Magang"),
     ("Apa saja komponen penilaian kerja praktik?", "retrieve_dokumen", "KP"),
-    ("Seminar proposal TA saya tanggal 2026-03-02. Kapan paling cepat saya boleh sidang TA?", "cek_tenggat", None),
-    ("Seminar hasil KP saya tanggal 20 Oktober 2026, kapan batas revisi laporan KP?", "cek_tenggat", None),
-    ("Saya seminar proposal tanggal 5 Januari 2026, kapan batas revisi proposal saya?", "cek_tenggat", None),
-    ("Kapan batas pengumpulan laporan magang saya?", None, None),  # harus menanyakan tanggal
+    ("Seminar proposal TA saya tanggal 2026-03-02. Kapan paling cepat saya boleh sidang TA?", "cek_tenggat", "TA"),
+    ("Seminar hasil KP saya tanggal 20 Oktober 2026, kapan batas revisi laporan KP?", "cek_tenggat", "KP"),
+    ("Saya seminar proposal tanggal 5 Januari 2026, kapan batas revisi proposal saya?", "cek_tenggat", "TA"),
+    ("Kapan batas pengumpulan laporan magang saya?", None, "Magang"),  # harus menanyakan tanggal
     ("Halo, selamat pagi!", None, None),
     ("Siapa presiden Indonesia saat ini?", None, None),
+    ("SKS lulus saya 80, apakah saya sudah bisa mengambil KP?", "cek_kelayakan", "KP"),
+    ("Seminar proposal saya 2 Maret 2026, kapan paling cepat sidang?", None, None),
+    ("Seminar proposal TA saya 2 Maret 2026, kapan paling cepat sidang TA?", "cek_tenggat", "KP"),
+    ("Apa syarat mengambil TA?", "retrieve_dokumen", None),
 ]
+JAWABAN_HARAP = {
+    12: ARAHAN_KATEGORI,
+    13: "Pertanyaan ini terkait TA. Silakan ganti kategori ke TA untuk memeriksanya.",
+}
 
 
 def main() -> None:
@@ -64,6 +73,8 @@ def main() -> None:
         dipanggil = hasil["tool_dipanggil"]
         benar = (tool_harap in dipanggil) if tool_harap else not dipanggil
         ketat = dipanggil == ([tool_harap] if tool_harap else [])
+        if no in JAWABAN_HARAP and hasil["jawaban"] != JAWABAN_HARAP[no]:
+            benar = ketat = False
         tepat_longgar += benar
         tepat_ketat += ketat
 

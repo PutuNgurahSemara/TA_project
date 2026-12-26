@@ -7,7 +7,7 @@ from datetime import date, timedelta
 import pytest
 
 from rag.tenggat import DISCLAIMER, hitung_tenggat, muat_aturan, tambah_durasi
-from rag.tools import cek_tenggat
+from rag.tools import buat_cek_tenggat
 
 ACUAN = date(2026, 3, 2)  # Senin
 
@@ -132,7 +132,7 @@ def test_tanggal_tidak_valid_pesan_ramah(aturan, tanggal):
 
 
 def test_tool_cek_tenggat_tanggal_salah_tidak_melempar_error():
-    hasil = json.loads(cek_tenggat.invoke(
+    hasil = json.loads(buat_cek_tenggat("KP").invoke(
         {"kegiatan": "KP", "id_tahapan": "revisi_laporan", "tanggal_acuan": "20 Oktober"}
     ))
     assert "tidak valid" in hasil["error"]

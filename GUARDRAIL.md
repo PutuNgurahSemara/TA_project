@@ -58,21 +58,24 @@ Kedua mode memakai system prompt yang mewajibkan LLM:
 4. menyertakan nama dokumen dan kutipan sumber;
 5. (agentic) menanyakan tanggal acuan bila belum disebutkan, bukan menebaknya.
 
-- **Kode:** `rag/generator.py` (`SYSTEM_PROMPT`, mode linier), `rag/agent.py` (`SYSTEM_PROMPT_AGEN`)
+- **Kode:** `rag/generator.py` (`SYSTEM_PROMPT`, mode linier), `rag/agent.py`
+  (`SYSTEM_PROMPT_AGEN`, atau `SYSTEM_PROMPT_TANPA_ALAT` di kategori tanpa alat cek)
 - **Keterbatasan:** ini hanya arahan. Model kecil (qwen2.5:3b) sering tidak menyertakan sitasi.
 
 ### B2. Guard mode agentic: "tidak boleh menjawab informasi tanpa tool"
 Setelah agen selesai, fungsi `terapkan_guard()` memeriksa tool apa saja yang dipanggil,
-lalu memutuskan jawaban final. Aturannya diperiksa **berurutan**:
+lalu memutuskan jawaban final. Alat cek (`cek_tenggat`, `cek_kelayakan`) hanya diberikan kode di
+kategori TA, KP, dan Magang (`KATEGORI_ALAT`). Aturannya diperiksa **berurutan**:
 
 | # | Kondisi | Tindakan |
 |---|---|---|
-| 1 | `cek_tenggat` berhasil (hasil tanpa `error`) | Jawaban LLM **diganti** teks hasil tenggat yang disusun kode (lihat B3) |
-| 2 | `retrieve_dokumen` dipanggil | Jawaban LLM diloloskan |
-| 3 | Tidak ada tool, atau `cek_tenggat` gagal, dan jawaban memuat penolakan standar | Diloloskan sebagai penolakan standar |
-| 4 | Sama seperti #3, tetapi jawaban ≤ 250 karakter, mengandung `?`, dan **tanpa angka** | Diloloskan sebagai **pertanyaan klarifikasi** |
-| 5 | Sama seperti #3, tetapi jawaban ≤ 150 karakter dan mengandung kata sapaan (halo, hai, selamat pagi/siang/sore/malam, terima kasih, …) | Diloloskan sebagai **sapaan** |
-| 6 | Selain itu | Diganti **penolakan standar**, dan `guard_aktif = 1` dicatat di log evaluasi |
+| 1 | Alat cek dipanggil untuk kegiatan yang berbeda dari kategori yang dipilih | Alat tidak menghitung; jawaban **hanya** berisi pesan ganti kategori, walaupun ada hasil lain |
+| 2 | `cek_tenggat` atau `cek_kelayakan` berhasil (hasil tanpa `error`) | Jawaban LLM **diganti** teks hasil yang disusun kode (lihat B3) |
+| 3 | `retrieve_dokumen` dipanggil | Jawaban LLM diloloskan |
+| 4 | Tidak ada tool, atau alat cek gagal, dan jawaban memuat penolakan standar atau `ARAHAN_KATEGORI` | Diloloskan sebagai teks baku tersebut |
+| 5 | Sama seperti #4, tetapi jawaban ≤ 250 karakter, mengandung `?`, dan **tanpa angka** | Diloloskan sebagai **pertanyaan klarifikasi** |
+| 6 | Sama seperti #4, tetapi jawaban ≤ 150 karakter dan mengandung kata sapaan (halo, hai, selamat pagi/siang/sore/malam, terima kasih, …) | Diloloskan sebagai **sapaan** |
+| 7 | Selain itu | Diganti **penolakan standar**, dan `guard_aktif = 1` dicatat di log evaluasi |
 
 **Mengapa klarifikasi tidak boleh mengandung angka?** Isi pedoman hampir selalu memuat
 angka (minggu, SKS, halaman). Jawaban seperti *"Revisi laporan KP paling lambat 3 minggu, bukan?"*
@@ -88,7 +91,9 @@ adalah informasi pedoman yang disamarkan sebagai pertanyaan, sehingga ditolak.
 | "Revisi laporan KP paling lambat 3 minggu, bukan?" | **Diganti penolakan** |
 
 - **Kode:** `rag/agent.py` → `terapkan_guard()`, `jalankan_agen()`
-- **Test:** `tests/test_mode.py`
+- **Test:** `tests/test_mode.py`, `tests/test_kategori_alat.py`
+- **Keterbatasan:** di kategori tanpa alat cek, `ARAHAN_KATEGORI` bergantung pada kepatuhan LLM. Bila LLM
+  memanggil `retrieve_dokumen` lalu menghitung sendiri, guard tidak menangkapnya (#3).
 
 ### B3. Hasil tenggat dihitung **dan ditampilkan** oleh kode
 - **Perhitungan:** tool `cek_tenggat` menghitung tenggat secara deterministik di Python
@@ -147,7 +152,7 @@ Jika `EVAL_LOGGING=true`, setiap pertanyaan dicatat di tabel `eval_log` (`data.d
 | Resolusi IP klien | Header `cf-connecting-ip` / `x-forwarded-for` hanya dipercaya dari localhost (cloudflared) | `backend/security.py` |
 | Autentikasi admin | Token Bearer, password bcrypt, sesi kedaluwarsa 12 jam; role dibaca ulang dari DB setiap request | `auth.py` |
 | Otorisasi | Manajemen akun hanya Super Admin; Super Admin terakhir tidak bisa dihapus/diturunkan | `backend/main.py` |
-| Validasi upload | Hanya `.pdf`, `.docx`, `.txt`; maksimal 50 MB; komponen direktori di nama file dibuang | `backend/main.py` |
+| Validasi upload | Hanya PDF (ekstensi `.pdf` dan penanda isi `%PDF-`); maksimal 50 MB; komponen direktori di nama file dibuang | `backend/main.py` |
 | Dokumentasi API | Swagger, ReDoc, dan OpenAPI dimatikan | `backend/main.py` |
 
 ---
