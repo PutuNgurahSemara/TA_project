@@ -89,8 +89,16 @@ def test_agentic_semua_tanpa_filter(isi_toko, agen_palsu):
     assert "Semua kategori" in agen_palsu["agen"].system_prompt
 
 
-def test_skema_retrieve_tanpa_argumen_kategori():
-    assert "kategori" not in RetrieveDokumenInput.model_fields
+def test_skema_retrieve_hanya_query():
+    assert list(RetrieveDokumenInput.model_fields) == ["query"]
+
+
+@pytest.mark.parametrize("mode", ["linier", "agentic"])
+def test_top_k_berlaku_di_kedua_mode(toko, generator_palsu, agen_palsu, mode):
+    for i in range(6):
+        toko.tambah(f"ta{i}", "TA", AMBANG - 0.1)
+    hasil = pipeline.query_rag("syarat", top_k=3, mode=mode, kategori="TA")
+    assert toko.panggilan[-1]["top_k"] == 3 and len(hasil["hasil_retrieval"]) == 3
 
 
 @pytest.mark.parametrize("kategori", ["KP", "Insos"])

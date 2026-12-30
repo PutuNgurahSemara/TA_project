@@ -71,11 +71,12 @@ kategori TA, KP, dan Magang (`KATEGORI_ALAT`). Aturannya diperiksa **berurutan**
 |---|---|---|
 | 1 | Alat cek dipanggil untuk kegiatan yang berbeda dari kategori yang dipilih | Alat tidak menghitung; jawaban **hanya** berisi pesan ganti kategori, walaupun ada hasil lain |
 | 2 | `cek_tenggat` atau `cek_kelayakan` berhasil (hasil tanpa `error`) | Jawaban LLM **diganti** teks hasil yang disusun kode (lihat B3) |
-| 3 | `retrieve_dokumen` dipanggil | Jawaban LLM diloloskan |
-| 4 | Tidak ada tool, atau alat cek gagal, dan jawaban memuat penolakan standar atau `ARAHAN_KATEGORI` | Diloloskan sebagai teks baku tersebut |
-| 5 | Sama seperti #4, tetapi jawaban ≤ 250 karakter, mengandung `?`, dan **tanpa angka** | Diloloskan sebagai **pertanyaan klarifikasi** |
-| 6 | Sama seperti #4, tetapi jawaban ≤ 150 karakter dan mengandung kata sapaan (halo, hai, selamat pagi/siang/sore/malam, terima kasih, …) | Diloloskan sebagai **sapaan** |
-| 7 | Selain itu | Diganti **penolakan standar**, dan `guard_aktif = 1` dicatat di log evaluasi |
+| 3 | `retrieve_dokumen` dipanggil dan semua hasilnya kosong | Diganti *"Maaf, informasi tersebut tidak ditemukan dalam dokumen yang tersedia."*; `guard_aktif = 1` bila teks LLM berbeda. Penolakan standar tetap diloloskan |
+| 4 | `retrieve_dokumen` dipanggil dan ada hasilnya | Jawaban LLM diloloskan |
+| 5 | Tidak ada tool, atau alat cek gagal, dan jawaban memuat penolakan standar atau `ARAHAN_KATEGORI` | Diloloskan sebagai teks baku tersebut |
+| 6 | Sama seperti #5, tetapi jawaban ≤ 250 karakter, mengandung `?`, dan **tanpa angka** | Diloloskan sebagai **pertanyaan klarifikasi** |
+| 7 | Sama seperti #5, tetapi jawaban ≤ 150 karakter dan mengandung kata sapaan (halo, hai, selamat pagi/siang/sore/malam, terima kasih, …) | Diloloskan sebagai **sapaan** |
+| 8 | Selain itu | Diganti **penolakan standar**, dan `guard_aktif = 1` dicatat di log evaluasi |
 
 **Mengapa klarifikasi tidak boleh mengandung angka?** Isi pedoman hampir selalu memuat
 angka (minggu, SKS, halaman). Jawaban seperti *"Revisi laporan KP paling lambat 3 minggu, bukan?"*
@@ -92,8 +93,14 @@ adalah informasi pedoman yang disamarkan sebagai pertanyaan, sehingga ditolak.
 
 - **Kode:** `rag/agent.py` → `terapkan_guard()`, `jalankan_agen()`
 - **Test:** `tests/test_mode.py`, `tests/test_kategori_alat.py`
-- **Keterbatasan:** di kategori tanpa alat cek, `ARAHAN_KATEGORI` bergantung pada kepatuhan LLM. Bila LLM
-  memanggil `retrieve_dokumen` lalu menghitung sendiri, guard tidak menangkapnya (#3).
+- **Jumlah potongan dikunci:** LLM hanya mengisi `query`; nilai *k* berasal dari `TOP_K` atau `top_k`
+  permintaan, sama untuk mode linier dan agentic.
+- **Pengaman tenggat:** di kategori tanpa alat cek, pertanyaan yang memuat tanggal lengkap dan kata tenggat
+  (kapan, batas, paling cepat, …) langsung dibalas `ARAHAN_KATEGORI` oleh kode tanpa memanggil LLM
+  (`minta_hitung_tenggat()`). Pertanyaan informatif yang memuat keduanya ikut diarahkan.
+- **Keterbatasan:** permintaan lain (cek kelayakan, tanggal tanpa tahun, atau tanggal di pesan sebelumnya)
+  masih bergantung pada kepatuhan LLM. Bila LLM memanggil `retrieve_dokumen` lalu menghitung sendiri,
+  guard tidak menangkapnya (#4).
 
 ### B3. Hasil tenggat dihitung **dan ditampilkan** oleh kode
 - **Perhitungan:** tool `cek_tenggat` menghitung tenggat secara deterministik di Python
@@ -164,7 +171,7 @@ Temuan dari uji `scripts/uji_pemilihan_tool.py`:
 1. **Penolakan palsu.** qwen2.5:3b menolak 3 dari 4 pertanyaan pedoman tanpa memanggil tool.
    Guard meloloskannya karena penolakan memang diizinkan. Ini terlihat di log evaluasi
    (tool kosong untuk pertanyaan dalam cakupan), bukan dicegah.
-2. **Sumber dikarang setelah retrieval.** Jika `retrieve_dokumen` dipanggil, isi jawaban
+2. **Sumber dikarang setelah retrieval.** Jika `retrieve_dokumen` menemukan potongan, isi jawaban
    tidak diperiksa ulang. Kalimat atau nomor halaman karangan LLM bisa lolos.
 3. **Heuristik klarifikasi dan sapaan.** Klarifikasi yang memuat angka ikut tertolak,
    sedangkan informasi pendek tanpa angka yang diakhiri `?` bisa lolos.

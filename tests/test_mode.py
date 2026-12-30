@@ -7,7 +7,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 
 from rag import agent, pipeline
 from rag.agent import jalankan_agen, terapkan_guard
-from rag.generator import PENOLAKAN_STANDAR
+from rag.generator import PENOLAKAN_STANDAR, TIDAK_DITEMUKAN
 from rag.tenggat import DISCLAIMER, hitung_tenggat
 
 
@@ -70,6 +70,39 @@ def test_agentic_meloloskan_jawaban_dengan_retrieve(monkeypatch):
     assert hasil["jawaban"].startswith("Struktur proposal KP")
     assert hasil["tool_dipanggil"] == ["retrieve_dokumen"]
     assert hasil["hasil_retrieval"] == [{**chunk, "panggilan": 1}]
+
+
+def balasan_retrieve(*daftar_hasil, jawaban):
+    """Pesan agen: satu panggilan retrieve_dokumen per isi `daftar_hasil`, lalu jawaban LLM."""
+    pesan = []
+    for i, hasil in enumerate(daftar_hasil):
+        pesan += [
+            AIMessage(content="", tool_calls=[{"name": "retrieve_dokumen", "args": {"query": "q"}, "id": f"t{i}"}]),
+            ToolMessage(content=json.dumps({"hasil": hasil}), name="retrieve_dokumen", tool_call_id=f"t{i}"),
+        ]
+    return [*pesan, AIMessage(content=jawaban)]
+
+
+@pytest.mark.parametrize("jawaban_llm, harap", [
+    ("Komponen penilaian KP adalah laporan 40% dan seminar 60%.", (TIDAK_DITEMUKAN, True)),  # karangan
+    (TIDAK_DITEMUKAN, (TIDAK_DITEMUKAN, False)),
+    (PENOLAKAN_STANDAR, (PENOLAKAN_STANDAR, False)),  # soal luar cakupan tetap ditolak
+])
+def test_agentic_retrieval_kosong(monkeypatch, jawaban_llm, harap):
+    pasang_agen(monkeypatch, balasan_retrieve([], [], jawaban=jawaban_llm))
+    hasil = jalankan_agen("Apa komponen penilaian KP?", llm=object())
+    assert (hasil["jawaban"], hasil["guard_aktif"]) == harap
+
+
+def test_agentic_satu_retrieval_kosong_satu_berisi_diloloskan(monkeypatch):
+    pasang_agen(monkeypatch, balasan_retrieve([], [{"chunk_id": "c1"}], jawaban="Jawaban dari dokumen."))
+    hasil = jalankan_agen("Apa komponen penilaian KP?", llm=object())
+    assert (hasil["jawaban"], hasil["guard_aktif"]) == ("Jawaban dari dokumen.", False)
+
+
+def test_guard_hasil_alat_menang_atas_retrieval_kosong():
+    jawaban, aktif = terapkan_guard("Teks LLM.", ["retrieve_dokumen", "cek_tenggat"], [HASIL_KP], None, [])
+    assert "Tenggat: 2026-11-10" in jawaban and aktif is False
 
 
 def test_query_rag_agentic_tidak_memanggil_retrieval_langsung(monkeypatch, linier_palsu):
@@ -135,7 +168,7 @@ def test_agentic_merender_hasil_cek_tenggat(monkeypatch):
         ToolMessage(content=json.dumps(HASIL_KP), name="cek_tenggat", tool_call_id="t1"),
         AIMessage(content="Batasnya 20 November 2026."),
     ])
-    hasil = jalankan_agen("Seminar hasil KP 20 Oktober 2026, kapan batas revisi?", llm=object())
+    hasil = jalankan_agen("Seminar hasil KP 20 Oktober 2026, kapan batas revisi?", llm=object(), kategori="KP")
     assert "Tenggat: 2026-11-10" in hasil["jawaban"]
     assert hasil["tool_dipanggil"] == ["cek_tenggat"]
     assert hasil["guard_aktif"] is False

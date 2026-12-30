@@ -3,7 +3,8 @@ agent.py — Mode agentic: LLM memilih tool (retrieve_dokumen, cek_tenggat, cek_
 langchain.agents.create_agent, lalu jawabannya diperiksa oleh guard deterministik.
 
 Alat cek hanya tersedia di kategori KATEGORI_ALAT (lihat daftar_tool); di kategori lain agen
-mengarahkan mahasiswa dengan ARAHAN_KATEGORI.
+mengarahkan mahasiswa dengan ARAHAN_KATEGORI. Permintaan tenggat yang memuat tanggal lengkap
+diarahkan langsung oleh kode (minta_hitung_tenggat) karena LLM tidak selalu mematuhinya.
 
 Aturan guard (berlaku hanya di mode agentic):
   - Alat cek dipanggil untuk kegiatan di luar kategori yang dipilih → jawaban HANYA pesan ganti
@@ -15,7 +16,9 @@ Aturan guard (berlaku hanya di mode agentic):
   - cek_kelayakan berhasil (hasil tanpa "error") → sama: jawaban ditulis kode (format_hasil_kelayakan),
                                                  termasuk pertanyaan data yang kurang dan pesan
                                                  "hanya untuk TA, KP, Magang".
-  - Ada panggilan retrieve_dokumen          → jawaban diloloskan.
+  - Ada panggilan retrieve_dokumen, semua hasilnya kosong → jawaban diganti TIDAK_DITEMUKAN, kecuali
+                                                 LLM menolak dengan PENOLAKAN_STANDAR.
+  - Ada panggilan retrieve_dokumen yang berisi → jawaban diloloskan.
   - Tidak ada tool yang berhasil dipakai     → hanya boleh berupa:
         * penolakan  : mengandung PENOLAKAN_STANDAR,
         * arahan     : mengandung ARAHAN_KATEGORI,
@@ -33,7 +36,7 @@ from langchain.agents import create_agent
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from config import KATEGORI_ALAT
+from config import KATEGORI_ALAT, TOP_K
 from rag.generator import (
     CAKUPAN,
     PENOLAKAN_STANDAR,
@@ -57,6 +60,15 @@ _POLA_SAPAAN = re.compile(
 ARAHAN_KATEGORI = (
     "Untuk menghitung tenggat atau memeriksa kelayakan, silakan pilih kategori TA, KP, "
     "atau Magang terlebih dahulu."
+)
+
+_POLA_TANGGAL = re.compile(
+    r"\b(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4}"
+    r"|\d{1,2}\s+(jan|feb|mar|apr|mei|jun|jul|agu|ags|sep|okt|nov|des)[a-z]*\.?\s+\d{4})\b",
+    re.IGNORECASE,
+)
+_POLA_TENGGAT = re.compile(
+    r"\b(kapan|batas(nya)?|tenggat(nya)?|deadline|paling (cepat|lambat)|terakhir)\b", re.IGNORECASE
 )
 
 # Dipakai di kategori yang memiliki alat cek (KATEGORI_ALAT)
@@ -112,11 +124,18 @@ def susun_system_prompt(kategori: Optional[str]) -> str:
     return SYSTEM_PROMPT_TANPA_ALAT + keterangan_kategori(kategori) + PENUTUP_TANPA_ALAT
 
 
+def minta_hitung_tenggat(pertanyaan: str) -> bool:
+    """True bila pertanyaan memuat tanggal lengkap (dengan tahun) sekaligus kata tenggat."""
+    # shortcut: pertanyaan informatif yang memuat keduanya ikut terjaring; persempit bila sering terjadi
+    return bool(_POLA_TANGGAL.search(pertanyaan) and _POLA_TENGGAT.search(pertanyaan))
+
+
 def terapkan_guard(
     jawaban: str,
     tool_dipanggil: list[str],
     hasil_tenggat: Optional[list[dict[str, Any]]] = None,
     hasil_kelayakan: Optional[list[dict[str, Any]]] = None,
+    hasil_retrieval: Optional[list[dict[str, Any]]] = None,
 ) -> tuple[str, bool]:
     """
     Tegakkan aturan "mode agentic tidak boleh menjawab informasi tanpa tool".
@@ -124,9 +143,11 @@ def terapkan_guard(
     Args:
         hasil_tenggat: hasil semua panggilan cek_tenggat (dict dari hitung_tenggat).
         hasil_kelayakan: hasil semua panggilan cek_kelayakan (dict dari rag.kelayakan.cek_kelayakan).
+        hasil_retrieval: potongan dari semua panggilan retrieve_dokumen; kosong/None = tidak ada yang ditemukan.
 
     Returns:
-        (jawaban_final, guard_aktif) — guard_aktif True jika jawaban diganti penolakan standar.
+        (jawaban_final, guard_aktif) — guard_aktif True jika jawaban LLM diganti PENOLAKAN_STANDAR
+        atau TIDAK_DITEMUKAN.
     """
     teks = (jawaban or "").strip()
 
@@ -145,7 +166,11 @@ def terapkan_guard(
             bagian.append(format_hasil_kelayakan(kelayakan_berhasil))
         return "\n\n".join(bagian), False
     if "retrieve_dokumen" in tool_dipanggil:
-        return teks, False
+        if hasil_retrieval:
+            return teks, False
+        if PENOLAKAN_STANDAR in teks:
+            return PENOLAKAN_STANDAR, False
+        return TIDAK_DITEMUKAN, teks != TIDAK_DITEMUKAN
     # cek_tenggat/cek_kelayakan yang gagal (mis. tanggal belum disebut) diperlakukan seperti tanpa tool
 
     if PENOLAKAN_STANDAR in teks:
@@ -164,12 +189,13 @@ def jalankan_agen(
     riwayat: Optional[list[dict[str, str]]] = None,
     llm: Optional[BaseChatModel] = None,
     kategori: Optional[str] = None,
+    top_k: int = TOP_K,
 ) -> dict[str, Any]:
     """
     Jalankan agen sampai selesai, lalu terapkan guard.
 
-    `kategori` adalah pilihan mahasiswa (None = semua kategori); kode yang menyuntikkannya ke
-    retrieve_dokumen, bukan LLM.
+    `kategori` adalah pilihan mahasiswa (None = semua kategori) dan `top_k` jumlah potongan per
+    panggilan; kode yang menyuntikkan keduanya ke retrieve_dokumen, bukan LLM.
 
     Returns:
         {
@@ -180,9 +206,13 @@ def jalankan_agen(
           "guard_aktif":     bool,
         }
     """
+    if kategori not in KATEGORI_ALAT and minta_hitung_tenggat(pertanyaan):
+        return {"jawaban": ARAHAN_KATEGORI, "tool_dipanggil": [], "argumen_tool": [],
+                "hasil_retrieval": [], "guard_aktif": False}
+
     agen = create_agent(
         model=llm or get_llm(),
-        tools=daftar_tool(kategori),
+        tools=daftar_tool(kategori, top_k),
         system_prompt=susun_system_prompt(kategori),
     )
     masukan = [*riwayat_ke_messages(riwayat), HumanMessage(content=pertanyaan)]
@@ -219,7 +249,9 @@ def jalankan_agen(
                 pass  # error validasi argumen dari ToolNode (bukan JSON) = tool gagal
 
     jawaban_mentah = keluaran[-1].text if keluaran else ""
-    jawaban, guard_aktif = terapkan_guard(jawaban_mentah, tool_dipanggil, hasil_tenggat, hasil_kelayakan)
+    jawaban, guard_aktif = terapkan_guard(
+        jawaban_mentah, tool_dipanggil, hasil_tenggat, hasil_kelayakan, hasil_retrieval
+    )
     return {
         "jawaban": jawaban,
         "tool_dipanggil": tool_dipanggil,

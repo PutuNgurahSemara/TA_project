@@ -259,7 +259,7 @@ opsional `id_pertanyaan`. Hasilnya tercatat di tabel `eval_log` pada `data.db`.
 
   | Model | Ketepatan pemilihan tool | Rata-rata latensi |
   |---|---|---|
-  | `qwen3.5:9b` (default) | 13/14 | ±29 detik |
+  | `qwen3.5:9b` (default) | 14/14 | ±33 detik |
   | `qwen2.5:3b` (alternatif) | 6/10 (10 kasus lama, belum diuji ulang) | ±4 detik |
 
 - Batas **10 pertanyaan per menit per IP** (dapat diubah). Sesi login admin dan hitungan rate limit

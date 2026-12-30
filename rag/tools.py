@@ -44,19 +44,19 @@ def _beda_kategori(kegiatan: str, kategori: str) -> Optional[dict]:
 
 class RetrieveDokumenInput(BaseModel):
     query: str = Field(description="Pertanyaan atau kata kunci yang dicari di dokumen pedoman.")
-    k: int = Field(TOP_K, ge=1, le=20, description="Jumlah potongan dokumen yang diambil.")
 
 
-def buat_retrieve_dokumen(kategori: Optional[str] = None):
+def buat_retrieve_dokumen(kategori: Optional[str] = None, top_k: int = TOP_K):
     """
-    Buat tool retrieve_dokumen dengan filter kategori yang dikunci oleh kode.
+    Buat tool retrieve_dokumen dengan filter kategori dan jumlah potongan yang dikunci oleh kode.
 
     Args:
         kategori: kategori pilihan mahasiswa (salah satu config.KATEGORI_DOKUMEN); None = semua kategori.
+        top_k:    jumlah maksimum potongan per panggilan.
     """
 
     @tool("retrieve_dokumen", args_schema=RetrieveDokumenInput)
-    def retrieve_dokumen(query: str, k: int = TOP_K) -> str:
+    def retrieve_dokumen(query: str) -> str:
         """Cari potongan dokumen pedoman yang paling relevan dari basis data.
 
         JANGAN dipakai bila mahasiswa menyebut tanggal, SKS, semester, atau IPK miliknya dan
@@ -68,7 +68,7 @@ def buat_retrieve_dokumen(kategori: Optional[str] = None):
         dibatasi pada kategori yang dipilih mahasiswa. Jawab hanya dari hasil tool ini;
         jika hasilnya kosong, katakan informasinya tidak ditemukan di dokumen.
         """
-        hasil = retrieve(query, top_k=k, kategori=kategori)
+        hasil = retrieve(query, top_k=top_k, kategori=kategori)
         if not hasil:
             return _json({"hasil": [], "keterangan": KETERANGAN_KOSONG})
         return _json({"hasil": hasil})
@@ -186,9 +186,9 @@ def buat_cek_kelayakan(kategori: str):
     return cek_kelayakan
 
 
-def daftar_tool(kategori: Optional[str] = None) -> list:
+def daftar_tool(kategori: Optional[str] = None, top_k: int = TOP_K) -> list:
     """Tool agen untuk satu permintaan; kategori None = retrieval tanpa filter dan tanpa alat cek."""
-    tools = [buat_retrieve_dokumen(kategori)]
+    tools = [buat_retrieve_dokumen(kategori, top_k)]
     if kategori in KATEGORI_ALAT:
         tools += [buat_cek_tenggat(kategori), buat_cek_kelayakan(kategori)]
     return tools

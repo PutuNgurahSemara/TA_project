@@ -11,9 +11,9 @@ from rag.tools import KETERANGAN_KOSONG, buat_retrieve_dokumen
 AMBANG = config.RELEVANCE_MAX_DISTANCE
 
 
-def panggil(kategori=None, **argumen) -> dict:
-    """Kategori dikunci saat tool dibuat (pilihan mahasiswa), bukan argumen dari LLM."""
-    return json.loads(buat_retrieve_dokumen(kategori).invoke(argumen))
+def panggil(kategori=None, top_k=config.TOP_K, **argumen) -> dict:
+    """Kategori dan top_k dikunci saat tool dibuat, bukan argumen dari LLM."""
+    return json.loads(buat_retrieve_dokumen(kategori, top_k).invoke(argumen))
 
 
 def test_filter_kategori(toko):
@@ -38,7 +38,7 @@ def test_jumlah_hasil_sesuai_k_dan_urut(toko):
     for i, jarak in enumerate([0.40, 0.10, 0.30, 0.20, 0.35]):
         toko.tambah(f"c{i}", "TA", min(jarak, AMBANG - 0.01))
 
-    hasil = panggil(query="struktur proposal", k=3)["hasil"]
+    hasil = panggil(query="struktur proposal", top_k=3)["hasil"]
 
     assert len(hasil) == 3
     assert [h["peringkat"] for h in hasil] == [1, 2, 3]
@@ -48,7 +48,7 @@ def test_jumlah_hasil_sesuai_k_dan_urut(toko):
 
 def test_k_default_dari_config(toko):
     toko.tambah("c1", "TA", AMBANG - 0.1)
-    panggil(query="apa saja")
+    buat_retrieve_dokumen().invoke({"query": "apa saja"})
     assert toko.panggilan[-1]["top_k"] == config.TOP_K
 
 

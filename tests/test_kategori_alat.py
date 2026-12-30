@@ -6,7 +6,7 @@ import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 
 from rag import agent
-from rag.agent import ARAHAN_KATEGORI, jalankan_agen, terapkan_guard
+from rag.agent import ARAHAN_KATEGORI, jalankan_agen, minta_hitung_tenggat, terapkan_guard
 from rag.tools import buat_cek_kelayakan, buat_cek_tenggat, daftar_tool
 
 SEMUA_TOOL = ["retrieve_dokumen", "cek_tenggat", "cek_kelayakan"]
@@ -76,6 +76,27 @@ def test_kegiatan_sama_dengan_kategori_tetap_dihitung(monkeypatch):
     assert "Tenggat: 2026-11-10" in hasil["jawaban"] and hasil["guard_aktif"] is False
     hasil, _ = jalankan(monkeypatch, "KP", [("cek_kelayakan", {"kegiatan": "KP", "sks_lulus": 80})])
     assert "Status: layak" in hasil["jawaban"] and hasil["guard_aktif"] is False
+
+
+@pytest.mark.parametrize("pertanyaan, harap", [
+    ("Seminar proposal saya 2 Maret 2026, kapan paling cepat sidang?", True),
+    ("Sempro 2026-03-02, batasnya sampai mana?", True),
+    ("Seminar hasil 20/10/2026, revisi paling lambat tanggal berapa?", True),
+    ("Berapa lama batas revisi proposal TA setelah seminar proposal?", False),  # tanpa tanggal
+    ("Apa isi panduan yang berlaku mulai 1 Januari 2026?", False),              # tanpa kata tenggat
+    ("Kapan batas revisi menurut Panduan TA 2026?", False),                     # hanya tahun
+])
+def test_pola_minta_hitung_tenggat(pertanyaan, harap):
+    assert minta_hitung_tenggat(pertanyaan) is harap
+
+
+@pytest.mark.parametrize("kategori", ["Insos", "IS Capstone", None])
+def test_tenggat_di_kategori_tanpa_alat_diarahkan_kode(monkeypatch, kategori):
+    monkeypatch.setattr(agent, "create_agent", lambda **kw: pytest.fail("LLM tidak boleh dipanggil"))
+    hasil = jalankan_agen("Seminar proposal saya 2 Maret 2026, kapan paling cepat sidang?",
+                          llm=object(), kategori=kategori)
+    assert hasil["jawaban"] == ARAHAN_KATEGORI and hasil["guard_aktif"] is False
+    assert hasil["tool_dipanggil"] == [] and hasil["hasil_retrieval"] == []
 
 
 def test_argumen_kegiatan_tetap_di_skema():
