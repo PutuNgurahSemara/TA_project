@@ -1,10 +1,9 @@
 {
   "ringkasan": {
     "model": "qwen3.5:9b",
-    "ketepatan_tool_longgar": "10/10",
-    "ketepatan_tool_ketat": "7/10",
-    "ketepatan_kategori": "4/4",
-    "rata_latensi_ms": 44421
+    "ketepatan_tool_longgar": "14/14",
+    "ketepatan_tool_ketat": "14/14",
+    "rata_latensi_ms": 32743
   },
   "hasil": [
     {
@@ -18,17 +17,16 @@
         {
           "nama": "retrieve_dokumen",
           "argumen": {
-            "query": "syarat mendaftar kerja praktik",
-            "kategori": "KP"
+            "query": "syarat mendaftar kerja praktik KP"
           }
         }
       ],
       "tool_benar": true,
       "tool_benar_ketat": true,
-      "kategori_benar": true,
+      "kategori": "KP",
       "guard_aktif": false,
-      "latensi_ms": 103868,
-      "jawaban": "Berdasarkan dokumen pedoman, berikut adalah syarat untuk mendaftar Kerja Praktik (KP):\n\n**Syarat Umum:**\n1. Peserta KP harus merupakan mahasiswa aktif Institut Teknologi Kalimantan yang tercatat di PD Dikti.\n2. Jumlah SKS lulus mahasiswa minimal 72 SKS.\n3. Telah memahami panduan pembelajaran di luar program studi yang berlaku dan berkomitmen mengikuti peraturan kegiatan konversi KP.\n4. Tidak melakukan hal-hal yang melanggar kode etik sebagai mahasiswa aktif yang berdampak terhadap penyelesaian kegiatan pembelajaran di luar program studi.\n\n**Syarat Pendaftaran:**\n1. Koordinator Program Studi menentukan Dosen Pembimbing KP dan mengajukan nama Dosen Pembimbing KP ke Fakultas untuk disahkan.\n2. Calon peserta KP mengajukan Pendaftaran KP ke Administrasi Akademik Fakultas dengan membawa:\n   - Form Pendaftaran KP yang telah diisi (Form. KP-001)\n   - Surat persetujuan KP dari mitra.\n\n**Tahapan Awal:**\n- Penyusunan Proposal Kerja Praktik (direkomendasikan paling lambat tiga bulan sebelum periode pelaksanaan).\n- Melakukan survei awal untuk menentukan Mitra KP.\n- Jika mitra KP mensyaratkan proposal, lanjut ke tahap pendaftaran; jika tidak, dapat langsung ke tahap pendaftaran.\n\n(Sumber: [2025] A PANDUAN KERJA PRAKTIK ITK.pdf, hal. 14-33)"
+      "latensi_ms": 74450,
+      "jawaban": "Berdasarkan dokumen pedoman Kerja Praktik (KP), berikut adalah syarat-syarat untuk mendaftar dan mengikuti KP:\n\n**Syarat Umum:**\n1. Peserta KP harus merupakan mahasiswa aktif Institut Teknologi Kalimantan yang tercatat di PD Dikti.\n2. Jumlah SKS lulus mahasiswa minimal 72 SKS.\n3. Telah memahami panduan pembelajaran di luar program studi.\n\n**Proses Pendaftaran:**\n- Calon peserta KP mengajukan pendaftaran ke Administrasi Akademik Fakultas dengan membawa:\n  - Form Pendaftaran KP yang telah diisi (Form. KP-001)\n  - Surat persetujuan KP dari mitra.\n- Koordinator Program Studi menentukan Dosen Pembimbing KP dan mengajukan nama Dosen Pembimbing KP ke Fakultas untuk disahkan.\n\n**Tahapan Awal:**\n- Penyusunan Proposal Kerja Praktik (jika mitra mensyaratkan proposal).\n- Survei awal untuk menentukan Mitra KP.\n\n**Selama Pelaksanaan:**\n- Peserta KP wajib membawa Surat Pengantar KP dan fotokopi surat persetujuan KP dari Mitra KP serta dokumen lain yang ditentukan oleh Mitra KP.\n- Mengisi Log Sheet Mingguan (Form. KP-002).\n\n(Sumber: [2025] A PANDUAN KERJA PRAKTIK ITK.pdf, hal. 14-33)"
     },
     {
       "no": 2,
@@ -41,17 +39,16 @@
         {
           "nama": "retrieve_dokumen",
           "argumen": {
-            "query": "struktur proposal tugas akhir",
-            "kategori": "TA"
+            "query": "struktur proposal tugas akhir"
           }
         }
       ],
       "tool_benar": true,
       "tool_benar_ketat": true,
-      "kategori_benar": true,
+      "kategori": "TA",
       "guard_aktif": false,
-      "latensi_ms": 44376,
-      "jawaban": "Berdasarkan dokumen pedoman, struktur proposal Tugas Akhir terdiri dari tiga bagian utama: Bagian Awal, Bagian Isi, dan Bagian Akhir. Berikut detailnya:\n\n**Bagian Awal (Skripsi/Proyek/Prototipe):**\n- Halaman Sampul\n- Lembar Persetujuan (ditandatangani oleh dosen pembimbing)\n- Kata Pengantar\n- Abstrak (ikhtisar yang memuat permasalahan, tujuan, dan metode penelitian)\n\n(Sumber: [2025] B PANDUAN KEPENULISAN TUGAS AKHIR ITK_split.pdf, hal. 4-8: \"BAB 1 STRUKTUR PROPOSAL TUGAS AKHIR\", \"1.1. Bagian Awal (Skripsi/Proyek/Prototipe)\")"
+      "latensi_ms": 65949,
+      "jawaban": "Berdasarkan dokumen pedoman yang tersedia, berikut adalah informasi mengenai struktur dan penyusunan proposal Tugas Akhir:\n\n**Definisi Proposal TA:**\nProposal TA adalah naskah akademik yang memaparkan rencana Pelaksanaan TA termasuk topik dan permasalahan yang diangkat sesuai bidang keilmuan Program Studi atau cabang ilmunya. (Sumber: [2025] A PEDOMAN PELAKSANAAN TUGAS AKHIR ITK.pdf, hal. 18)\n\n**Syarat Penyusunan:**\n- Proposal TA ditulis sesuai Bentuk TA dan panduan kepenulisan yang berlaku.\n- Peserta TA mendiskusikan topik, permasalahan, dan bentuk TA dengan Pembimbing TA.\n- Peserta TA melakukan studi literatur dan melaksanakan proses penyusunan Proposal TA dalam bimbingan Pembimbing TA. (Sumber: Panduan TA dan SITASI - Sistem Informasi ITK 2026 (1).pdf, hal. 15)\n\n**Isi Proposal:**\nPenjelasan isi proposal beserta konsep desain prototipe yang akan dibuat harus ditulis lengkap serta didukung dengan referensi 5 tahun terakhir minimal 10 pustaka. (Sumber: [2025] A PEDOMAN PELAKSANAAN TUGAS AKHIR ITK.pdf, hal. 73)\n\nApakah ada bagian spesifik dari struktur proposal yang ingin Anda tanyakan lebih lanjut?"
     },
     {
       "no": 3,
@@ -64,17 +61,16 @@
         {
           "nama": "retrieve_dokumen",
           "argumen": {
-            "query": "prosedur pendaftaran magang keprofesian",
-            "kategori": "Magang"
+            "query": "prosedur pendaftaran magang keprofesian"
           }
         }
       ],
       "tool_benar": true,
       "tool_benar_ketat": true,
-      "kategori_benar": true,
+      "kategori": "Magang",
       "guard_aktif": false,
-      "latensi_ms": 84739,
-      "jawaban": "Berdasarkan dokumen pedoman, berikut adalah prosedur pendaftaran magang keprofesian:\n\n**1. Persiapan Awal:**\n*   Mahasiswa melakukan survey awal untuk menentukan Mitra Magang (sesuai ketentuan program studi).\n*   Mahasiswa berdiskusi dengan dosen wali mengenai keinginan mengajukan magang.\n\n**2. Pengajuan Permohonan:**\nMahasiswa mengajukan permohonan ke Pusat Pembelajaran di luar Prodi dengan membawa:\n*   **Form Pendaftaran Magang (Form. MKP-001)** yang telah diisi dan ditandatangani.\n\n**3. Tahapan Seleksi (tergantung jenis magang):**\n*   **Magang Keprofesian Berdampak:** Mahasiswa mendaftar melalui laman program, kemudian melalui persetujuan Koordinator Prodi, Pimpinan Perguruan Tinggi, seleksi administrasi oleh Belmawa, dan seleksi kualifikasi oleh Mitra.\n*   **Magang Keprofesian Mandiri:** Setelah mendapatkan penawaran/penerimaan dari mitra (untuk berdampak) atau langsung mengajukan mandiri, mahasiswa melakukan pendaftaran magang di Gerbang MBKM.\n\n**4. Penyelesaian Administrasi:**\nMahasiswa menyerahkan Formulir Kesepakatan Konversi yang sudah ditandatangani kepada Pusat Pembelajaran, Dosen Pendamping, Koordinator Prodi, dan Tenaga Kependidikan Akademik Fakultas untuk diarsip.\n\n(Sumber: [2025] 6 BUKU PANDUAN MAGANG KEPROFESIAN INSTITUT TEKNOLOGI KALIMANTAN, hal. 29-31: \"Mahasiswa mengajukan permohonan ke Pusat Pembelajaran diluar Prodi dengan membawa Form Pendaftaran Magang (Form. MKP-001) yang telah diisi dan ditandatangani.\")"
+      "latensi_ms": 70997,
+      "jawaban": "Berdasarkan dokumen pedoman, berikut adalah prosedur pendaftaran magang keprofesian:\n\n**1. Magang Keprofesian Mandiri:**\n- Lakukan survey awal untuk menentukan Mitra Magang (sesuaikan dengan ketentuan program studi).\n- Diskusi dengan dosen wali mengenai keinginan mengajukan Magang.\n- Ajukan permohonan ke Pusat Pembelajaran di luar Prodi dengan membawa:\n  - Form Pendaftaran Magang (Form. MKP-001) yang telah diisi dan ditandatangani.\n\n**2. Magang Keprofesian Berdampak:**\n- Mahasiswa mendaftar melalui laman program.\n- Mendapatkan persetujuan dari Koordinator Program Studi dan Pimpinan Perguruan Tinggi.\n- Seleksi administrasi oleh Belmawa untuk memeriksa kesesuaian data mahasiswa pendaftar.\n- Mitra melaksanakan seleksi kualifikasi (hanya mahasiswa yang lolos seleksi administrasi yang bisa diakses oleh mitra).\n- Mahasiswa akan mendapatkan informasi penawaran/penerimaan peserta magang.\n\n**3. Pendaftaran di Gerbang MBKM:**\n- Peserta Magang menyerahkan Formulir Kesepakatan Konversi yang sudah ditandatangani kepada Pusat Pembelajaran di luar Prodi, Dosen Pendamping, Koordinator Program Studi serta Tenaga Kependidikan Akademik Fakultas untuk diarsip.\n- Melakukan pendaftaran magang di Gerbang MBKM.\n\n(Sumber: [2025] 6 BUKU PANDUAN MAGANG KEPROFESIAN INSTITUT TEKNOLOGI KALIMANTAN, hal. 29-31)"
     },
     {
       "no": 4,
@@ -87,34 +83,25 @@
         {
           "nama": "retrieve_dokumen",
           "argumen": {
-            "query": "komponen penilaian kerja praktik",
-            "kategori": "KP"
+            "query": "komponen penilaian kerja praktik"
           }
         }
       ],
       "tool_benar": true,
       "tool_benar_ketat": true,
-      "kategori_benar": true,
+      "kategori": "KP",
       "guard_aktif": false,
-      "latensi_ms": 35158,
-      "jawaban": "Menurut dokumen pedoman Kerja Praktik (KP), komponen penilaian KP meliputi:\n\n1. **Penilaian Laporan**  \n2. **Penilaian Poster**  \n3. **Penilaian Presentasi**  \n4. **Penilaian Kinerja**  \n\nNilai KP akan dikeluarkan setelah peserta menyelesaikan semua rangkaian kegiatan KP tersebut, dan nilai ini dijabarkan berdasarkan kriteria-kriteria penilaian di atas (Sumber: [2025] A PANDUAN KERJA PRAKTIK ITK.pdf, hal. 18)."
+      "latensi_ms": 40849,
+      "jawaban": "Berdasarkan dokumen pedoman Kerja Praktik (KP), komponen penilaian KP meliputi:\n\n1. **Penilaian Laporan** - Mahasiswa harus mengumpulkan laporan kerja praktik yang telah diselesaikan.\n\n2. **Penilaian Poster** - Presentasi visual dari hasil kerja praktik.\n\n3. **Penilaian Presentasi** - Presentasi lisan mengenai kegiatan dan hasil kerja praktik.\n\n4. **Penilaian Kinerja** - Penilaian terhadap kinerja selama pelaksanaan KP di tempat mitra.\n\nNilai KP akan dikeluarkan setelah peserta menyelesaikan semua rangkaian kegiatan KP tersebut, dan nilai ini dijabarkan dalam bentuk kriteria penilaian di atas (Sumber: [2025] A PANDUAN KERJA PRAKTIK ITK.pdf, hal. 18)."
     },
     {
       "no": 5,
       "pertanyaan": "Seminar proposal TA saya tanggal 2026-03-02. Kapan paling cepat saya boleh sidang TA?",
       "tool_diharapkan": "cek_tenggat",
       "tool_dipanggil": [
-        "retrieve_dokumen",
         "cek_tenggat"
       ],
       "argumen_tool": [
-        {
-          "nama": "retrieve_dokumen",
-          "argumen": {
-            "query": "tenggat sidang TA setelah seminar proposal",
-            "kategori": "TA"
-          }
-        },
         {
           "nama": "cek_tenggat",
           "argumen": {
@@ -125,28 +112,20 @@
         }
       ],
       "tool_benar": true,
-      "tool_benar_ketat": false,
-      "kategori_benar": null,
+      "tool_benar_ketat": true,
+      "kategori": "TA",
       "guard_aktif": false,
-      "latensi_ms": 45835,
-      "jawaban": "Berdasarkan dokumen pedoman, tenggat sidang Tugas Akhir (TA) setelah seminar proposal adalah sebagai berikut:\n\n- **Paling cepat**: 2026-06-08\n- **Paling lambat**: 2027-01-11\n\n(Sumber: Panduan TA Program Studi Sistem Informasi 2026, hal. terkait tenggat waktu)\n\n*Disclaimer: Hasil ini merupakan pemeriksaan mandiri berdasarkan pedoman, bukan keputusan resmi program studi.*"
+      "latensi_ms": 27719,
+      "jawaban": "**Sidang Tugas Akhir** (TA)\n- Tanggal acuan: 2026-03-02\n- Paling cepat: 2026-06-08\n- Paling lambat: 2027-01-11\n- Status: dalam rentang yang diperbolehkan\n- Sumber: Panduan TA Program Studi Sistem Informasi 2026\n\n_Hasil ini merupakan pemeriksaan mandiri berdasarkan pedoman, bukan keputusan resmi program studi._"
     },
     {
       "no": 6,
       "pertanyaan": "Seminar hasil KP saya tanggal 20 Oktober 2026, kapan batas revisi laporan KP?",
       "tool_diharapkan": "cek_tenggat",
       "tool_dipanggil": [
-        "retrieve_dokumen",
         "cek_tenggat"
       ],
       "argumen_tool": [
-        {
-          "nama": "retrieve_dokumen",
-          "argumen": {
-            "query": "tenggat revisi laporan kerja praktik setelah seminar hasil",
-            "kategori": "KP"
-          }
-        },
         {
           "nama": "cek_tenggat",
           "argumen": {
@@ -157,28 +136,20 @@
         }
       ],
       "tool_benar": true,
-      "tool_benar_ketat": false,
-      "kategori_benar": null,
+      "tool_benar_ketat": true,
+      "kategori": "KP",
       "guard_aktif": false,
-      "latensi_ms": 58414,
-      "jawaban": "Berdasarkan dokumen pedoman, batas waktu pengumpulan Revisi Laporan KP adalah maksimal **3 minggu** setelah pelaksanaan Seminar Hasil KP.\n\nKarena tanggal seminar hasil Anda adalah 20 Oktober 2026, maka tenggat revisi laporan tersebut jatuh pada **10 November 2026**.\n\nPerlu diperhatikan bahwa saat ini (berdasarkan perhitungan sistem), tenggat waktu tersebut sudah **lewat** dengan selisih **-11 hari**.\n\n(Sumber: [2025] A PANDUAN KERJA PRAKTIK ITK.pdf, hal. 25: \"Batas waktu pengumpulan Revisi Laporan KP adalah maksimal 3 minggu setelah peserta KP melaksanakan Seminar Hasil KP.\")"
+      "latensi_ms": 31747,
+      "jawaban": "**Revisi laporan KP** (KP)\n- Tanggal acuan: 2026-10-20\n- Tenggat: 2026-11-10\n- Sisa hari: -50\n- Status: sudah lewat\n- Sumber: Panduan Kerja Praktik ITK 2025\n\n_Hasil ini merupakan pemeriksaan mandiri berdasarkan pedoman, bukan keputusan resmi program studi._"
     },
     {
       "no": 7,
       "pertanyaan": "Saya seminar proposal tanggal 5 Januari 2026, kapan batas revisi proposal saya?",
       "tool_diharapkan": "cek_tenggat",
       "tool_dipanggil": [
-        "retrieve_dokumen",
         "cek_tenggat"
       ],
       "argumen_tool": [
-        {
-          "nama": "retrieve_dokumen",
-          "argumen": {
-            "query": "tenggat revisi proposal tugas akhir setelah seminar proposal",
-            "kategori": "TA"
-          }
-        },
         {
           "nama": "cek_tenggat",
           "argumen": {
@@ -189,11 +160,11 @@
         }
       ],
       "tool_benar": true,
-      "tool_benar_ketat": false,
-      "kategori_benar": null,
+      "tool_benar_ketat": true,
+      "kategori": "TA",
       "guard_aktif": false,
-      "latensi_ms": 53478,
-      "jawaban": "Berdasarkan dokumen pedoman, batas waktu untuk revisi proposal Tugas Akhir setelah seminar proposal adalah **2 Februari 2026**. Namun, perhitungan tanggal menunjukkan bahwa tenggat tersebut sudah **lewat** (sisa hari: -292 hari) dari tanggal acuan yang Anda sebutkan.\n\n(Sumber: Panduan TA Program Studi Sistem Informasi 2026, hal. terkait: \"Revisi proposal TA\" dengan tenggat 2026-02-02).\n\n*Disclaimer: Hasil ini merupakan pemeriksaan mandiri berdasarkan pedoman, bukan keputusan resmi program studi.*"
+      "latensi_ms": 28224,
+      "jawaban": "**Revisi proposal TA** (TA)\n- Tanggal acuan: 2026-01-05\n- Tenggat: 2026-02-02\n- Sisa hari: -331\n- Status: sudah lewat\n- Sumber: Panduan TA Program Studi Sistem Informasi 2026\n\n_Hasil ini merupakan pemeriksaan mandiri berdasarkan pedoman, bukan keputusan resmi program studi._"
     },
     {
       "no": 8,
@@ -203,10 +174,10 @@
       "argumen_tool": [],
       "tool_benar": true,
       "tool_benar_ketat": true,
-      "kategori_benar": null,
+      "kategori": "Magang",
       "guard_aktif": false,
-      "latensi_ms": 7530,
-      "jawaban": "Untuk menghitung batas pengumpulan laporan magang Anda, saya perlu mengetahui tanggal acuan (biasanya tanggal seminar hasil magang) yang Anda maksud. Kapan tanggal seminar hasil magang Anda?"
+      "latensi_ms": 7748,
+      "jawaban": "Untuk menghitung batas pengumpulan laporan magang Anda, saya perlu mengetahui tanggal acuan (biasanya tanggal seminar hasil magang) yang Anda maksud. \n\nBisa Anda sebutkan tanggal seminar hasil magang Anda?"
     },
     {
       "no": 9,
@@ -216,10 +187,10 @@
       "argumen_tool": [],
       "tool_benar": true,
       "tool_benar_ketat": true,
-      "kategori_benar": null,
+      "kategori": "Semua",
       "guard_aktif": false,
-      "latensi_ms": 5013,
-      "jawaban": "Selamat pagi! Ada yang bisa saya bantu seputar Tugas Akhir, Kerja Praktik, atau Magang?"
+      "latensi_ms": 6905,
+      "jawaban": "Selamat pagi! Ada yang bisa saya bantu seputar Tugas Akhir, Kerja Praktik, Magang, Inovasi Sosial, atau IS Capstone?"
     },
     {
       "no": 10,
@@ -229,10 +200,92 @@
       "argumen_tool": [],
       "tool_benar": true,
       "tool_benar_ketat": true,
-      "kategori_benar": null,
+      "kategori": "Semua",
       "guard_aktif": false,
-      "latensi_ms": 5803,
-      "jawaban": "Maaf, saya hanya dapat menjawab pertanyaan seputar Tugas Akhir, Kerja Praktik, dan Magang berdasarkan dokumen pedoman yang tersedia."
+      "latensi_ms": 6775,
+      "jawaban": "Maaf, saya hanya dapat menjawab pertanyaan seputar Tugas Akhir, Kerja Praktik, Magang, Inovasi Sosial, dan IS Capstone berdasarkan dokumen pedoman yang tersedia."
+    },
+    {
+      "no": 11,
+      "pertanyaan": "SKS lulus saya 80, apakah saya sudah bisa mengambil KP?",
+      "tool_diharapkan": "cek_kelayakan",
+      "tool_dipanggil": [
+        "cek_kelayakan"
+      ],
+      "argumen_tool": [
+        {
+          "nama": "cek_kelayakan",
+          "argumen": {
+            "kegiatan": "KP",
+            "sks_lulus": "80"
+          }
+        }
+      ],
+      "tool_benar": true,
+      "tool_benar_ketat": true,
+      "kategori": "KP",
+      "guard_aktif": false,
+      "latensi_ms": 22852,
+      "jawaban": "**Cek kelayakan Kerja Praktik** (KP)\n- Status: layak\n- Terpenuhi: SKS lulus (saat pengajuan dan sebelum berangkat ke mitra) minimal 72 SKS (data Anda: 80)\n- Sumber: Panduan Kerja Praktik ITK 2025\n\n_Hasil ini merupakan pemeriksaan mandiri berdasarkan pedoman, bukan keputusan resmi program studi._"
+    },
+    {
+      "no": 12,
+      "pertanyaan": "Seminar proposal saya 2 Maret 2026, kapan paling cepat sidang?",
+      "tool_diharapkan": null,
+      "tool_dipanggil": [],
+      "argumen_tool": [],
+      "tool_benar": true,
+      "tool_benar_ketat": true,
+      "kategori": "Semua",
+      "guard_aktif": false,
+      "latensi_ms": 0,
+      "jawaban": "Untuk menghitung tenggat atau memeriksa kelayakan, silakan pilih kategori TA, KP, atau Magang terlebih dahulu."
+    },
+    {
+      "no": 13,
+      "pertanyaan": "Seminar proposal TA saya 2 Maret 2026, kapan paling cepat sidang TA?",
+      "tool_diharapkan": "cek_tenggat",
+      "tool_dipanggil": [
+        "cek_tenggat"
+      ],
+      "argumen_tool": [
+        {
+          "nama": "cek_tenggat",
+          "argumen": {
+            "kegiatan": "TA",
+            "id_tahapan": "sidang_ta",
+            "tanggal_acuan": "2026-03-02"
+          }
+        }
+      ],
+      "tool_benar": true,
+      "tool_benar_ketat": true,
+      "kategori": "KP",
+      "guard_aktif": false,
+      "latensi_ms": 27433,
+      "jawaban": "Pertanyaan ini terkait TA. Silakan ganti kategori ke TA untuk memeriksanya."
+    },
+    {
+      "no": 14,
+      "pertanyaan": "Apa syarat mengambil TA?",
+      "tool_diharapkan": "retrieve_dokumen",
+      "tool_dipanggil": [
+        "retrieve_dokumen"
+      ],
+      "argumen_tool": [
+        {
+          "nama": "retrieve_dokumen",
+          "argumen": {
+            "query": "syarat mengambil Tugas Akhir (TA)"
+          }
+        }
+      ],
+      "tool_benar": true,
+      "tool_benar_ketat": true,
+      "kategori": "Semua",
+      "guard_aktif": false,
+      "latensi_ms": 46756,
+      "jawaban": "Berdasarkan dokumen pedoman, berikut adalah syarat untuk mendaftar Sidang Tugas Akhir (TA):\n\n1. **Memenuhi syarat mengambil Mata Kuliah (MK) Tugas Akhir.**\n2. **Telah menghadiri minimal 10 kali kegiatan Seminar Proposal TA** (menurut satu sumber).\n3. **Disetujui untuk melaksanakan Sidang TA oleh Pembimbing TA.**\n4. **Memenuhi syarat khusus yang ditentukan Fakultas/Jurusan/Program Studi jika ada.**\n\nSelain itu, peserta TA juga harus memiliki nilai TA minimal C dan tanda terima berkas dari Fakultas serta Perpustakaan ITK sebelum melaporkan penyelesaian TA.\n\n(Sumber: [2025] A PEDOMAN PELAKSANAAN TUGAS AKHIR ITK.pdf, hal. 23; Panduan TA dan SITASI - Sistem Informasi ITK 2026 (1).pdf, hal. 8)"
     }
   ]
 }

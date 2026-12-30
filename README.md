@@ -2,7 +2,7 @@
 
 Aplikasi chatbot berbasis **Retrieval-Augmented Generation (RAG)** yang menjawab pertanyaan mahasiswa
 Program Studi Sistem Informasi ITK tentang **Tugas Akhir (TA), Kerja Praktik (KP), dan Magang**
-berdasarkan dokumen pedoman resmi (**PDF, DOCX, TXT**). Semua proses berjalan **100% lokal**
+berdasarkan dokumen pedoman resmi (**PDF**). Semua proses berjalan **100% lokal**
 (*Zero Data Leak*) tanpa API cloud.
 
 ---
@@ -49,13 +49,15 @@ Mahasiswa yang menjalani TA, KP, atau Magang harus memahami beberapa dokumen ped
   `qwen2.5:3b`, serta embedder `bge-m3`. Tidak ada dokumen atau pertanyaan yang dikirim ke internet.
 - **Dua Mode Retrieval** (`RETRIEVAL_MODE` di `.env`):
   - `linier`: retrieval selalu dijalankan sebelum LLM menjawab (*retrieve-then-generate*).
-  - `agentic`: LLM memilih tool `retrieve_dokumen` (cari pedoman) atau `cek_tenggat` (hitung tenggat).
+  - `agentic`: LLM memilih tool `retrieve_dokumen` (cari pedoman), `cek_tenggat` (hitung tenggat), atau
+    `cek_kelayakan` (periksa syarat). Kedua alat cek hanya tersedia di kategori TA, KP, dan Magang, dan
+    hanya untuk kegiatan yang sama dengan kategori yang dipilih.
 - **Cek Tenggat Deterministik:** menghitung tenggat sidang TA, revisi proposal TA, revisi laporan KP,
   dan laporan magang dari tanggal yang disebutkan mahasiswa. Ketentuan disimpan di
   [`aturan_tenggat.json`](aturan_tenggat.json), sehingga cukup file ini yang diperbarui bila pedoman direvisi.
 - **Filter Kategori Dokumen:** kategori TA, KP, atau Magang ditentukan otomatis dari nama file saat upload.
 - **Ambang Relevansi:** potongan dokumen yang terlalu jauh maknanya dari pertanyaan dibuang.
-- **Ekstraksi Tabel (*Table-to-Markdown*):** tabel di PDF/DOCX dikonversi ke tabel Markdown.
+- **Ekstraksi Tabel (*Table-to-Markdown*):** tabel di PDF dikonversi ke tabel Markdown.
 - **Streaming Response (SSE)** dan **indikator waktu berpikir** real-time.
 - **Sitasi Sumber:** chip nama dokumen, nomor halaman, dan jarak kemiripan pada setiap jawaban.
 - **Log Evaluasi (opsional):** mencatat mode, urutan tool, peringkat chunk, dan latensi untuk
@@ -215,7 +217,7 @@ python scripts/migrasi_kategori.py
 | Perintah | Butuh Ollama | Isi |
 |---|---|---|
 | `python -m pytest` | Tidak | Test `retrieve_dokumen` (filter kategori, jumlah *k*, ambang jarak, hasil kosong), `cek_tenggat` (aturan 1–4, nilai batas, hari kerja dan libur, input tidak valid), dan mode (linier selalu retrieve, guard agentic) |
-| `python scripts/uji_pemilihan_tool.py` | Ya | 10 contoh pertanyaan untuk mengecek apakah LLM memilih tool yang tepat. Default `qwen3.5:9b`; ganti dengan `--model qwen2.5:3b`. Hasil disimpan ke `scripts/hasil_uji_tool_<model>.json` |
+| `python scripts/uji_pemilihan_tool.py` | Ya | 14 contoh pertanyaan untuk mengecek apakah LLM memilih tool yang tepat. Default `qwen3.5:9b`; ganti dengan `--model qwen2.5:3b`. Hasil disimpan ke `scripts/hasil_uji_tool_<model>.json` |
 
 **Log evaluasi:** set `EVAL_LOGGING=true`, lalu kirim pertanyaan uji ke `POST /api/chat` dengan field
 opsional `id_pertanyaan`. Hasilnya tercatat di tabel `eval_log` pada `data.db`.
@@ -234,13 +236,14 @@ opsional `id_pertanyaan`. Hasilnya tercatat di tabel `eval_log` pada `data.db`.
 - Jawaban dan hasil cek tenggat **bukan keputusan resmi program studi**.
 
 **Cek tenggat**
+- Hanya tersedia bila mahasiswa memilih kategori TA, KP, atau Magang yang sesuai dengan kegiatannya.
 - Hanya untuk empat tahapan di `aturan_tenggat.json` (sidang TA, revisi proposal TA, revisi laporan KP,
   laporan magang).
 - **Tidak memakai kalender akademik.** Hari libur hanya diperhitungkan jika didaftarkan di `hari_libur`.
 - Hasil bergantung pada tanggal acuan yang dimasukkan mahasiswa.
 
 **Dokumen**
-- Format yang didukung: PDF (teks asli), DOCX, TXT, maksimal **50 MB**.
+- Format yang didukung: hanya PDF (teks asli), maksimal **50 MB**.
 - PDF hasil scan (gambar tanpa lapisan teks) tidak didukung karena tidak ada OCR.
 - Dioptimalkan untuk dokumen dan percakapan **berbahasa Indonesia**.
 
@@ -252,12 +255,12 @@ opsional `id_pertanyaan`. Hasilnya tercatat di tabel `eval_log` pada `data.db`.
 
 **Perangkat dan ketersediaan**
 - Berjalan di **satu PC lokal**. Chatbot hanya dapat dipakai selama PC, Ollama, dan server menyala.
-- Kecepatan bergantung pada perangkat. Hasil uji 10 pertanyaan mode agentic di PC pengembang:
+- Kecepatan bergantung pada perangkat. Hasil uji mode agentic di PC pengembang:
 
   | Model | Ketepatan pemilihan tool | Rata-rata latensi |
   |---|---|---|
-  | `qwen3.5:9b` (default) | 10/10 | ±44 detik |
-  | `qwen2.5:3b` (alternatif) | 6/10 | ±4 detik |
+  | `qwen3.5:9b` (default) | 14/14 | ±33 detik |
+  | `qwen2.5:3b` (alternatif) | 6/10 (10 kasus lama, belum diuji ulang) | ±4 detik |
 
 - Batas **10 pertanyaan per menit per IP** (dapat diubah). Sesi login admin dan hitungan rate limit
   hilang saat server dimulai ulang.
@@ -294,7 +297,7 @@ TA_project/
 │   ├── vectorstore.py        # Antarmuka ChromaDB
 │   ├── retriever.py          # Fungsi retrieval bersama (filter kategori + ambang jarak)
 │   ├── generator.py          # Prompt dan streaming LLM (mode linier)
-│   ├── tools.py              # Tool retrieve_dokumen dan cek_tenggat
+│   ├── tools.py              # Tool retrieve_dokumen, cek_tenggat, dan cek_kelayakan
 │   ├── tenggat.py            # Perhitungan tenggat deterministik
 │   ├── agent.py              # Agen mode agentic dan guard
 │   └── pipeline.py           # Orkestrasi ingest dan query (pemilihan mode)
@@ -330,7 +333,7 @@ dan tidak ikut di-commit.
 - Jalankan `ollama pull qwen3.5:9b`, atau ubah `LLM_MODEL` ke model yang sudah ada (misalnya `qwen2.5:3b`).
 
 ### File upload gagal atau tidak terindeks
-- Pastikan ekstensi `.pdf`, `.docx`, atau `.txt` dan ukuran maksimal 50 MB.
+- Pastikan file adalah PDF asli (bukan file lain yang diganti nama) dan ukuran maksimal 50 MB.
 - PDF hasil scan perlu di-OCR terlebih dahulu.
 
 ### Jawaban selalu "tidak ditemukan"

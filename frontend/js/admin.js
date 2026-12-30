@@ -388,8 +388,8 @@ gantiFileInput.addEventListener("change", () => {
 
 async function gantiDoc(doc, file) {
   const ext = file.name.substring(file.name.lastIndexOf(".")).toLowerCase();
-  if (![".pdf", ".docx", ".txt"].includes(ext)) {
-    showToast("Format file tidak didukung. Harap upload PDF, DOCX, atau TXT.");
+  if (ext !== ".pdf") {
+    showToast("Hanya berkas PDF yang diterima.");
     return;
   }
   const yakin = confirm(
@@ -483,12 +483,11 @@ fileInput.addEventListener("change", () => {
 });
 
 function pilihFile(file) {
-  const allowed = [".pdf", ".docx", ".txt"];
   const ext = file.name.substring(file.name.lastIndexOf(".")).toLowerCase();
   fileInput.value = "";
 
-  if (!allowed.includes(ext)) {
-    showToast("Format file tidak didukung. Harap upload PDF, DOCX, atau TXT.");
+  if (ext !== ".pdf") {
+    showToast("Hanya berkas PDF yang diterima.");
     return;
   }
   selectedFile = file;

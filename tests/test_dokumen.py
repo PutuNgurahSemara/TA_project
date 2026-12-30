@@ -83,7 +83,7 @@ def klien(monkeypatch, db_sementara, tmp_path):
 
 
 def unggah(c, **form):
-    return c.post("/api/admin/upload", files={"file": ("a.pdf", b"%PDF", "application/pdf")}, data=form)
+    return c.post("/api/admin/upload", files={"file": ("a.pdf", b"%PDF-1.4", "application/pdf")}, data=form)
 
 
 @pytest.mark.parametrize("form", [
@@ -119,6 +119,51 @@ def test_unggah_pdf_tanpa_teks_400(klien, monkeypatch):
     r = unggah(c, judul="Pindaian", kategori="TA")
     assert r.status_code == 400
     assert "hasil pemindaian" in r.json()["detail"]
+
+
+BUKAN_PDF = [
+    ("a.docx", b"PK\x03\x04 isi docx"),
+    ("a.txt", b"isi teks"),
+    ("samaran.pdf", b"PK\x03\x04 isi docx"),  # .docx yang diganti nama
+]
+
+
+@pytest.mark.parametrize("nama, isi", BUKAN_PDF)
+def test_unggah_bukan_pdf_400_tanpa_sisa_berkas(klien, monkeypatch, tmp_path, nama, isi):
+    main, c = klien
+    monkeypatch.setattr(main, "ingest_document", lambda **kw: pytest.fail("ingest tidak boleh dipanggil"))
+    r = c.post("/api/admin/upload", files={"file": (nama, isi)}, data={"judul": "Panduan", "kategori": "TA"})
+    assert r.status_code == 400 and r.json()["detail"] == "Hanya berkas PDF yang diterima."
+    assert not list(tmp_path.glob("docs/*"))
+
+
+@pytest.mark.parametrize("nama, isi", BUKAN_PDF)
+def test_ganti_bukan_pdf_400_versi_lama_utuh(klien, monkeypatch, tmp_path, nama, isi):
+    main, c = klien
+    lama = tmp_path / "lama.pdf"
+    lama.write_bytes(b"%PDF-1.4 lama")
+    database.add_document_record("d1", "lama.pdf", str(lama), 3, "Panduan", "KP", 1)
+    sebelum = database.get_document("d1")
+    monkeypatch.setattr(main, "ganti_dokumen", lambda **kw: pytest.fail("ganti tidak boleh dipanggil"))
+    r = c.put("/api/admin/documents/d1", files={"file": (nama, isi)})
+    assert r.status_code == 400 and r.json()["detail"] == "Hanya berkas PDF yang diterima."
+    assert lama.read_bytes() == b"%PDF-1.4 lama" and database.get_document("d1") == sebelum
+    assert not list(tmp_path.glob("docs/*"))
+
+
+def test_berkas_pdf_tersimpan_utuh(klien, monkeypatch):
+    """Pembacaan penanda %PDF- tidak boleh memotong awal berkas yang disimpan."""
+    main, c = klien
+    tersimpan = {}
+
+    def ingest_palsu(**kw):
+        with open(kw["file_path"], "rb") as f:
+            tersimpan["isi"] = f.read()
+        return 1
+
+    monkeypatch.setattr(main, "ingest_document", ingest_palsu)
+    assert unggah(c, judul="Panduan", kategori="IS Capstone").status_code == 200
+    assert tersimpan["isi"] == b"%PDF-1.4"
 
 
 def test_daftar_dokumen_menyertakan_kategori_resmi(klien):
@@ -222,7 +267,7 @@ def test_endpoint_ganti(klien, monkeypatch, tmp_path):
     lama.write_bytes(b"%PDF lama")
     database.add_document_record("d1", "lama.pdf", str(lama), 3, "Panduan", "KP", 1)
     kirim = lambda doc_id="d1", **form: c.put(
-        f"/api/admin/documents/{doc_id}", files={"file": ("baru.pdf", b"%PDF", "application/pdf")}, data=form
+        f"/api/admin/documents/{doc_id}", files={"file": ("baru.pdf", b"%PDF-1.4", "application/pdf")}, data=form
     )
 
     assert kirim("tidak-ada").status_code == 404

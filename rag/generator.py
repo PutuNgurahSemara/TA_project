@@ -19,9 +19,9 @@ from db.database import get_setting
 # ── System Prompt ─────────────────────────────────────────────────────────────
 PENOLAKAN_STANDAR = (
     "Maaf, saya hanya dapat menjawab pertanyaan seputar Tugas Akhir, Kerja Praktik, "
-    "Magang, Inovasi Sosial, dan Capstone berdasarkan dokumen pedoman yang tersedia."
+    "Magang, Inovasi Sosial, dan IS Capstone berdasarkan dokumen pedoman yang tersedia."
 )
-CAKUPAN = "Tugas Akhir (TA), Kerja Praktik (KP), Magang, Inovasi Sosial (Insos), dan Capstone"
+CAKUPAN = "Tugas Akhir (TA), Kerja Praktik (KP), Magang, Inovasi Sosial (Insos), dan IS Capstone"
 TIDAK_DITEMUKAN = "Maaf, informasi tersebut tidak ditemukan dalam dokumen yang tersedia."
 
 SYSTEM_PROMPT = f"""Kamu adalah asisten AI yang menjawab pertanyaan mahasiswa tentang {CAKUPAN} berdasarkan dokumen pedoman.
@@ -29,7 +29,7 @@ SYSTEM_PROMPT = f"""Kamu adalah asisten AI yang menjawab pertanyaan mahasiswa te
 ATURAN WAJIB:
 1. Jawab HANYA berdasarkan informasi yang ada dalam konteks dokumen yang diberikan.
 2. Jika informasi tidak ditemukan dalam konteks, jawab persis: "{TIDAK_DITEMUKAN}"
-3. Jika pertanyaan di luar cakupan TA, KP, Magang, Insos, dan Capstone, jawab persis: "{PENOLAKAN_STANDAR}"
+3. Jika pertanyaan di luar cakupan TA, KP, Magang, Insos, dan IS Capstone, jawab persis: "{PENOLAKAN_STANDAR}"
 4. JANGAN mengarang, menambah, atau mengasumsikan informasi di luar konteks.
 5. Sertakan nama dokumen dan kutipan singkat sumber pada jawaban, contoh: (Sumber: <nama dokumen>, hal. <n>: "<kutipan>").
 6. Jawab dalam Bahasa Indonesia yang jelas, ringkas, dan profesional.

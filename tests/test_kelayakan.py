@@ -9,7 +9,7 @@ from rag import agent
 from rag.agent import jalankan_agen, terapkan_guard
 from rag.kelayakan import cek_kelayakan, format_hasil_kelayakan
 from rag.tenggat import DISCLAIMER
-from rag.tools import cek_kelayakan as tool_cek_kelayakan, daftar_tool
+from rag.tools import buat_cek_kelayakan, daftar_tool
 
 
 # ── Nilai batas ──────────────────────────────────────────────────────────────
@@ -56,7 +56,7 @@ def test_ta_diberi_catatan_prasyarat_selama_daftar_kosong():
     assert "catatan" not in cek_kelayakan("KP", {"sks_lulus": 80})
 
 
-@pytest.mark.parametrize("kegiatan", ["Insos", "Capstone"])
+@pytest.mark.parametrize("kegiatan", ["Insos", "IS Capstone"])
 def test_insos_capstone_ditolak_alat(kegiatan):
     hasil = cek_kelayakan(kegiatan, {"sks_lulus": 100})
     assert hasil["status"] == "tidak_didukung"
@@ -78,7 +78,7 @@ def test_hasil_selalu_berisi_sumber_dan_disclaimer():
 
 def test_tool_terdaftar_dan_input_boleh_kosong():
     assert "cek_kelayakan" in [t.name for t in daftar_tool("KP")]
-    hasil = json.loads(tool_cek_kelayakan.invoke({"kegiatan": "KP"}))
+    hasil = json.loads(buat_cek_kelayakan("KP").invoke({"kegiatan": "KP"}))
     assert hasil["status"] == "data_kurang"
 
 
@@ -122,7 +122,7 @@ def test_agentic_data_kurang_agen_bertanya(monkeypatch):
 
 def test_tool_menerima_string_kosong_dan_koma_desimal():
     # Regresi qwen2.5:3b: sks_lulus="" membuat validasi gagal sehingga jawaban ditolak guard
-    hasil = json.loads(tool_cek_kelayakan.invoke(
+    hasil = json.loads(buat_cek_kelayakan("Magang").invoke(
         {"kegiatan": "Magang", "semester": "5", "sks_lulus": "", "ipk": "3,2"}
     ))
     assert hasil["status"] == "data_kurang" and hasil["data_yang_kurang"] == ["jumlah SKS lulus"]

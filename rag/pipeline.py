@@ -240,7 +240,7 @@ def query_rag(
     if mode == "agentic":
         from rag.agent import jalankan_agen  # impor lokal: mode linier tidak memuat LangGraph
 
-        hasil = jalankan_agen(user_question, riwayat=riwayat, kategori=kategori)
+        hasil = jalankan_agen(user_question, riwayat=riwayat, kategori=kategori, top_k=top_k)
         chunks = hasil["hasil_retrieval"]
         return {
             "answer_stream":   iter([hasil["jawaban"]]),

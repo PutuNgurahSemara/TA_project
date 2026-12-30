@@ -33,7 +33,9 @@ if RETRIEVAL_MODE not in ("linier", "agentic"):
 
 # ── Kategori Dokumen ─────────────────────────────────────────
 # Satu sumber kebenaran kategori dokumen (dipakai backend & frontend).
-KATEGORI_DOKUMEN: list[str] = ["TA", "KP", "Magang", "Insos", "Capstone"]
+KATEGORI_DOKUMEN: list[str] = ["TA", "KP", "Magang", "Insos", "IS Capstone"]
+# Kategori yang memiliki alat cek tenggat dan cek kelayakan (mode agentic).
+KATEGORI_ALAT: list[str] = ["TA", "KP", "Magang"]
 
 # ── Antrean LLM ──────────────────────────────────────────────
 # Jumlah pemanggilan LLM yang berjalan bersamaan; permintaan lain menunggu (tidak ditolak).

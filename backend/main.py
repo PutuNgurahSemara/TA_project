@@ -507,15 +507,14 @@ def _validasi_judul(judul: str) -> str:
 
 
 def _nama_dan_ekstensi(file: UploadFile) -> tuple[str, str]:
-    """Ambil nama file aman dan ekstensinya; tolak tipe selain PDF/DOCX/TXT."""
+    """Ambil nama file aman dan ekstensinya; tolak berkas yang ekstensi atau isinya bukan PDF."""
     # Buang komponen direktori (mis. "../../x.pdf") dari nama kiriman klien
     filename = Path((file.filename or "").replace("\\", "/")).name
     ext = Path(filename).suffix.lower()
-    if ext not in [".pdf", ".docx", ".txt"]:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Tipe file '{ext}' tidak didukung. Harap upload PDF, DOCX, atau TXT.",
-        )
+    penanda = file.file.read(5)
+    file.file.seek(0)
+    if ext != ".pdf" or penanda != b"%PDF-":
+        raise HTTPException(status_code=400, detail="Hanya berkas PDF yang diterima.")
     return filename, ext
 
 
@@ -540,16 +539,13 @@ def _hapus_file(file_path: Optional[str]) -> None:
             pass
 
 
-def _galat_proses(e: Exception, ext: str) -> HTTPException:
+def _galat_proses(e: Exception) -> HTTPException:
     """Petakan error saat memproses dokumen ke HTTPException."""
     if isinstance(e, HTTPException):
         return e
     if isinstance(e, ValueError):
         # Dokumen tanpa teks (mis. PDF hasil pindaian) adalah kesalahan masukan, bukan error server
-        detail = (
-            "PDF tidak memiliki teks yang dapat diekstraksi (kemungkinan hasil pemindaian)."
-            if ext == ".pdf" else str(e)
-        )
+        detail = "PDF tidak memiliki teks yang dapat diekstraksi (kemungkinan hasil pemindaian)."
         return HTTPException(status_code=400, detail=detail)
     return HTTPException(status_code=500, detail=f"Gagal memproses dokumen: {str(e)}")
 
@@ -562,7 +558,7 @@ def upload_document(
     _: dict = Depends(require_admin),
 ):
     """
-    Upload dokumen (PDF, DOCX, TXT) beserta judul & kategori, lalu jalankan pipeline ingest RAG.
+    Upload dokumen PDF beserta judul & kategori, lalu jalankan pipeline ingest RAG.
     """
     # Form kosong divalidasi manual agar balasannya 400 berbahasa Indonesia (bukan 422 bawaan)
     judul = _validasi_judul(judul)
@@ -587,7 +583,7 @@ def upload_document(
         )
     except Exception as e:
         _hapus_file(file_path)
-        raise _galat_proses(e, ext)
+        raise _galat_proses(e)
 
     return {
         "success": True,
@@ -639,7 +635,7 @@ def replace_document(
         )
     except Exception as e:
         _hapus_file(file_path)
-        raise _galat_proses(e, ext)
+        raise _galat_proses(e)
 
     if doc.get("file_path") != file_path:
         _hapus_file(doc.get("file_path"))

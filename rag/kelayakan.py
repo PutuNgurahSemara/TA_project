@@ -13,7 +13,7 @@ Status:
   - "belum_layak"    : ada syarat yang tidak terpenuhi (walaupun data lain belum lengkap).
   - "data_kurang"    : tidak ada syarat yang gagal, tetapi ada data yang belum disebutkan.
   - "layak"          : semua syarat terpenuhi.
-  - "tidak_didukung" : kegiatan di luar TA, KP, Magang (mis. Insos, Capstone).
+  - "tidak_didukung" : kegiatan di luar TA, KP, Magang (mis. Insos, IS Capstone).
 """
 
 import json

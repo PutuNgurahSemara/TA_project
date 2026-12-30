@@ -3,7 +3,8 @@ tools.py — Tool LangChain untuk mode agentic: retrieve_dokumen, cek_tenggat, d
 
 Kategori dokumen untuk retrieve_dokumen ditentukan oleh pilihan mahasiswa (bukan ditebak LLM):
 tool dibuat per permintaan lewat buat_retrieve_dokumen(kategori), dan daftar_tool(kategori)
-mengembalikan semua tool untuk agen.
+mengembalikan tool untuk agen. Alat cek hanya diberikan di kategori KATEGORI_ALAT, dan hanya
+menghitung bila `kegiatan` yang diisi LLM sama dengan kategori yang dipilih.
 
 Semua tool mengembalikan string JSON agar isi ToolMessage bisa dibaca LLM dan diurai
 ulang oleh rag/agent.py (untuk sitasi sumber dan log evaluasi).
@@ -15,7 +16,7 @@ from typing import Literal, Optional
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field, field_validator
 
-from config import TOP_K
+from config import KATEGORI_ALAT, TOP_K
 from rag.kelayakan import cek_kelayakan as hitung_kelayakan, muat_aturan_kelayakan
 from rag.retriever import retrieve
 from rag.tenggat import daftar_tahapan, hitung_tenggat, muat_aturan
@@ -29,32 +30,45 @@ def _json(data) -> str:
     return json.dumps(data, ensure_ascii=False)
 
 
+def _beda_kategori(kegiatan: str, kategori: str) -> Optional[dict]:
+    """Balasan pengganti hasil hitungan bila kegiatan bukan kategori yang dipilih; None = sesuai."""
+    if kegiatan == kategori or kegiatan not in KATEGORI_ALAT:
+        return None  # kegiatan di luar KATEGORI_ALAT ditangani pesan "tidak_didukung" alat kelayakan
+    return {
+        "beda_kategori": True,
+        "pesan": f"Pertanyaan ini terkait {kegiatan}. Silakan ganti kategori ke {kegiatan} untuk memeriksanya.",
+    }
+
+
 # ── Tool 1: retrieve_dokumen ─────────────────────────────────────────────────
 
 class RetrieveDokumenInput(BaseModel):
     query: str = Field(description="Pertanyaan atau kata kunci yang dicari di dokumen pedoman.")
-    k: int = Field(TOP_K, ge=1, le=20, description="Jumlah potongan dokumen yang diambil.")
 
 
-def buat_retrieve_dokumen(kategori: Optional[str] = None):
+def buat_retrieve_dokumen(kategori: Optional[str] = None, top_k: int = TOP_K):
     """
-    Buat tool retrieve_dokumen dengan filter kategori yang dikunci oleh kode.
+    Buat tool retrieve_dokumen dengan filter kategori dan jumlah potongan yang dikunci oleh kode.
 
     Args:
         kategori: kategori pilihan mahasiswa (salah satu config.KATEGORI_DOKUMEN); None = semua kategori.
+        top_k:    jumlah maksimum potongan per panggilan.
     """
 
     @tool("retrieve_dokumen", args_schema=RetrieveDokumenInput)
-    def retrieve_dokumen(query: str, k: int = TOP_K) -> str:
+    def retrieve_dokumen(query: str) -> str:
         """Cari potongan dokumen pedoman yang paling relevan dari basis data.
 
-        WAJIB dipakai untuk SETIAP pertanyaan informasi tentang Tugas Akhir (TA),
-        Kerja Praktik (KP), Magang, Inovasi Sosial (Insos), atau Capstone, misalnya syarat,
+        JANGAN dipakai bila mahasiswa menyebut tanggal, SKS, semester, atau IPK miliknya dan
+        menanyakan tenggat atau kelayakannya; ikuti aturan sistem untuk permintaan itu.
+
+        WAJIB dipakai untuk setiap pertanyaan informasi umum tentang Tugas Akhir (TA),
+        Kerja Praktik (KP), Magang, Inovasi Sosial (Insos), atau IS Capstone, misalnya syarat,
         prosedur, struktur laporan, penilaian, atau format penulisan. Pencarian otomatis
         dibatasi pada kategori yang dipilih mahasiswa. Jawab hanya dari hasil tool ini;
         jika hasilnya kosong, katakan informasinya tidak ditemukan di dokumen.
         """
-        hasil = retrieve(query, top_k=k, kategori=kategori)
+        hasil = retrieve(query, top_k=top_k, kategori=kategori)
         if not hasil:
             return _json({"hasil": [], "keterangan": KETERANGAN_KOSONG})
         return _json({"hasil": hasil})
@@ -92,15 +106,23 @@ def _deskripsi_cek_tenggat() -> str:
     )
 
 
-@tool("cek_tenggat", args_schema=CekTenggatInput, description=_deskripsi_cek_tenggat())
-def cek_tenggat(
-    kegiatan: str,
-    id_tahapan: str,
-    tanggal_acuan: str,
-    tanggal_hari_ini: Optional[str] = None,
-) -> str:
-    """Hitung tenggat (deskripsi lengkap untuk LLM dibangun dari aturan_tenggat.json)."""
-    return _json(hitung_tenggat(kegiatan, id_tahapan, tanggal_acuan, tanggal_hari_ini))
+def buat_cek_tenggat(kategori: str):
+    """Buat tool cek_tenggat yang hanya menghitung untuk kategori pilihan mahasiswa."""
+
+    @tool("cek_tenggat", args_schema=CekTenggatInput, description=_deskripsi_cek_tenggat())
+    def cek_tenggat(
+        kegiatan: str,
+        id_tahapan: str,
+        tanggal_acuan: str,
+        tanggal_hari_ini: Optional[str] = None,
+    ) -> str:
+        """Hitung tenggat (deskripsi lengkap untuk LLM dibangun dari aturan_tenggat.json)."""
+        return _json(
+            _beda_kategori(kegiatan, kategori)
+            or hitung_tenggat(kegiatan, id_tahapan, tanggal_acuan, tanggal_hari_ini)
+        )
+
+    return cek_tenggat
 
 
 # ── Tool 3: cek_kelayakan ────────────────────────────────────────────────────
@@ -146,19 +168,27 @@ def _deskripsi_cek_kelayakan() -> str:
     )
 
 
-@tool("cek_kelayakan", args_schema=CekKelayakanInput, description=_deskripsi_cek_kelayakan())
-def cek_kelayakan(
-    kegiatan: str,
-    semester: Optional[int] = None,
-    sks_lulus: Optional[int] = None,
-    ipk: Optional[float] = None,
-    prasyarat_lulus: Optional[bool] = None,
-) -> str:
-    """Periksa kelayakan (deskripsi lengkap untuk LLM dibangun dari aturan_kelayakan.json)."""
-    data = {"semester": semester, "sks_lulus": sks_lulus, "ipk": ipk, "prasyarat_lulus": prasyarat_lulus}
-    return _json(hitung_kelayakan(kegiatan, data))
+def buat_cek_kelayakan(kategori: str):
+    """Buat tool cek_kelayakan yang hanya memeriksa untuk kategori pilihan mahasiswa."""
+
+    @tool("cek_kelayakan", args_schema=CekKelayakanInput, description=_deskripsi_cek_kelayakan())
+    def cek_kelayakan(
+        kegiatan: str,
+        semester: Optional[int] = None,
+        sks_lulus: Optional[int] = None,
+        ipk: Optional[float] = None,
+        prasyarat_lulus: Optional[bool] = None,
+    ) -> str:
+        """Periksa kelayakan (deskripsi lengkap untuk LLM dibangun dari aturan_kelayakan.json)."""
+        data = {"semester": semester, "sks_lulus": sks_lulus, "ipk": ipk, "prasyarat_lulus": prasyarat_lulus}
+        return _json(_beda_kategori(kegiatan, kategori) or hitung_kelayakan(kegiatan, data))
+
+    return cek_kelayakan
 
 
-def daftar_tool(kategori: Optional[str] = None) -> list:
-    """Semua tool agen untuk satu permintaan; kategori None = retrieval tanpa filter."""
-    return [buat_retrieve_dokumen(kategori), cek_tenggat, cek_kelayakan]
+def daftar_tool(kategori: Optional[str] = None, top_k: int = TOP_K) -> list:
+    """Tool agen untuk satu permintaan; kategori None = retrieval tanpa filter dan tanpa alat cek."""
+    tools = [buat_retrieve_dokumen(kategori, top_k)]
+    if kategori in KATEGORI_ALAT:
+        tools += [buat_cek_tenggat(kategori), buat_cek_kelayakan(kategori)]
+    return tools
