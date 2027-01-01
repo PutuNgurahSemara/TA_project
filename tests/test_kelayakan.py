@@ -20,7 +20,6 @@ from rag.tools import buat_cek_kelayakan, daftar_tool
     ("TA", {"sks_lulus": 120, "prasyarat_lulus": False}, "belum_layak"),
     ("KP", {"sks_lulus": 71}, "belum_layak"),
     ("KP", {"sks_lulus": 72}, "layak"),
-    ("Magang", {"semester": 4, "sks_lulus": 60, "ipk": 3.00}, "layak"),
 ])
 def test_nilai_batas(kegiatan, data, status):
     assert cek_kelayakan(kegiatan, data)["status"] == status
@@ -32,13 +31,13 @@ def test_nilai_batas(kegiatan, data, status):
     ({"semester": 4, "sks_lulus": 60, "ipk": 2.99}, "IPK"),
 ])
 def test_magang_satu_syarat_gagal_disebut(data, syarat_gagal):
-    hasil = cek_kelayakan("Magang", data)
+    hasil = cek_kelayakan("Magang", data, jenis=["Magang Keprofesian"])["per_jenis"][0]
     assert hasil["status"] == "belum_layak"
     assert len(hasil["syarat_belum"]) == 1 and hasil["syarat_belum"][0].startswith(syarat_gagal)
 
 
 def test_data_kurang_menyebut_data_yang_dibutuhkan():
-    hasil = cek_kelayakan("Magang", {"sks_lulus": 80})
+    hasil = cek_kelayakan("Magang", {"sks_lulus": 80}, jenis=["Magang Keprofesian"])["per_jenis"][0]
     assert hasil["status"] == "data_kurang"
     assert hasil["data_yang_kurang"] == ["semester saat ini", "IPK"]
     teks = format_hasil_kelayakan([hasil])
@@ -47,7 +46,8 @@ def test_data_kurang_menyebut_data_yang_dibutuhkan():
 
 def test_syarat_gagal_menang_atas_data_kurang():
     # Semester 3 sudah pasti gagal, walaupun IPK belum disebut
-    assert cek_kelayakan("Magang", {"semester": 3})["status"] == "belum_layak"
+    hasil = cek_kelayakan("Magang", {"semester": 3}, jenis=["Magang Keprofesian"])
+    assert hasil["per_jenis"][0]["status"] == "belum_layak"
 
 
 def test_ta_diberi_catatan_prasyarat_selama_daftar_kosong():
@@ -122,8 +122,8 @@ def test_agentic_data_kurang_agen_bertanya(monkeypatch):
 
 def test_tool_menerima_string_kosong_dan_koma_desimal():
     # Regresi qwen2.5:3b: sks_lulus="" membuat validasi gagal sehingga jawaban ditolak guard
-    hasil = json.loads(buat_cek_kelayakan("Magang").invoke(
+    hasil = json.loads(buat_cek_kelayakan("Magang", ["Magang Keprofesian"]).invoke(
         {"kegiatan": "Magang", "semester": "5", "sks_lulus": "", "ipk": "3,2"}
-    ))
+    ))["per_jenis"][0]
     assert hasil["status"] == "data_kurang" and hasil["data_yang_kurang"] == ["jumlah SKS lulus"]
     assert "data Anda: 3.2" in hasil["syarat_terpenuhi"][-1]

@@ -42,10 +42,12 @@ from rag.generator import (
     PENOLAKAN_STANDAR,
     TIDAK_DITEMUKAN,
     get_llm,
+    instruksi_magang,
     keterangan_kategori,
     riwayat_ke_messages,
 )
 from rag.kelayakan import format_hasil_kelayakan
+from rag.retriever import kenali_jenis
 from rag.tenggat import format_hasil_tenggat
 from rag.tools import daftar_tool
 
@@ -117,10 +119,14 @@ PENUTUP_TANPA_ALAT = f"""
 PENTING: Jika pesan memuat tanggal lengkap (tanggal, bulan, tahun), atau memuat SKS, semester, atau IPK milik mahasiswa, mahasiswa meminta PERHITUNGAN yang tidak tersedia di kategori ini. Jangan memanggil tool. Jawab persis: "{ARAHAN_KATEGORI}\""""
 
 
-def susun_system_prompt(kategori: Optional[str]) -> str:
-    """System prompt sesuai tool yang tersedia di kategori pilihan mahasiswa (None = semua)."""
+def susun_system_prompt(kategori: Optional[str], jenis: Optional[list[str]] = None) -> str:
+    """
+    System prompt sesuai tool yang tersedia di kategori pilihan mahasiswa (None = semua).
+    `jenis` = jenis magang yang disebut di pertanyaan, hanya dipakai di kategori Magang.
+    """
     if kategori in KATEGORI_ALAT:
-        return f"{SYSTEM_PROMPT_AGEN}\nKATEGORI DIPILIH: {kategori}.{PENUTUP_ALAT}"
+        magang = instruksi_magang(jenis or []) if kategori == "Magang" else ""
+        return f"{SYSTEM_PROMPT_AGEN}\nKATEGORI DIPILIH: {kategori}.{magang}{PENUTUP_ALAT}"
     return SYSTEM_PROMPT_TANPA_ALAT + keterangan_kategori(kategori) + PENUTUP_TANPA_ALAT
 
 
@@ -210,10 +216,11 @@ def jalankan_agen(
         return {"jawaban": ARAHAN_KATEGORI, "tool_dipanggil": [], "argumen_tool": [],
                 "hasil_retrieval": [], "guard_aktif": False}
 
+    jenis = kenali_jenis(pertanyaan)  # dari pertanyaan asli, bukan kueri yang ditulis ulang LLM
     agen = create_agent(
         model=llm or get_llm(),
-        tools=daftar_tool(kategori, top_k),
-        system_prompt=susun_system_prompt(kategori),
+        tools=daftar_tool(kategori, top_k, jenis),
+        system_prompt=susun_system_prompt(kategori, jenis),
     )
     masukan = [*riwayat_ke_messages(riwayat), HumanMessage(content=pertanyaan)]
     state = agen.invoke({"messages": masukan}, config={"recursion_limit": BATAS_LANGKAH})

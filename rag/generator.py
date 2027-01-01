@@ -13,7 +13,7 @@ from langchain_ollama import ChatOllama
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
-from config import OLLAMA_BASE_URL, LLM_MODEL
+from config import JENIS_MAGANG, OLLAMA_BASE_URL, LLM_MODEL
 from db.database import get_setting
 
 # ── System Prompt ─────────────────────────────────────────────────────────────
@@ -41,10 +41,27 @@ ATURAN WAJIB:
 def keterangan_kategori(kategori: Optional[str]) -> str:
     """Baris tambahan system prompt: kategori dokumen yang sedang dipilih mahasiswa (None = semua)."""
     if not kategori:
-        return "\nKATEGORI DIPILIH: Semua kategori dokumen."
+        return (
+            "\nKATEGORI DIPILIH: Semua kategori dokumen. "
+            "Jika pertanyaan tentang magang, akhiri jawaban dengan saran memilih kategori Magang "
+            "untuk melihat ketentuan semua jenis magang."
+        )
     return (
         f"\nKATEGORI DIPILIH: {kategori}. Dokumen yang dicari hanya dari kategori {kategori}. "
         "Jika pertanyaan jelas tentang kategori lain, sarankan mahasiswa mengganti pilihan kategori."
+    )
+
+
+def instruksi_magang(jenis: list[str]) -> str:
+    """Baris tambahan system prompt kategori Magang; `jenis` = jenis yang disebut mahasiswa (kosong = semua)."""
+    if jenis:
+        return f"\nJENIS MAGANG: mahasiswa menanyakan {' dan '.join(jenis)}. Jawab untuk jenis itu saja."
+    return (
+        "\nJENIS MAGANG: kategori Magang terdiri dari beberapa jenis dengan panduan masing-masing ("
+        + ", ".join(JENIS_MAGANG) + "), dan mahasiswa tidak menyebut jenisnya. Untuk pertanyaan informasi:\n"
+        "- Jawab untuk SETIAP jenis secara terpisah, dengan nama jenis sebagai judul, dan sertakan sumber masing-masing.\n"
+        "- Jenis setiap potongan dokumen tertulis pada keterangan jenis-nya. JANGAN mencampur ketentuan antarjenis.\n"
+        "- Jika panduan suatu jenis tidak memuat informasinya, tulis bahwa informasi itu tidak ditemukan di panduan jenis tersebut."
     )
 
 
@@ -70,6 +87,7 @@ def get_llm() -> ChatOllama:
             temperature=0.1,
             top_p=0.9,
             num_predict=2048,
+            num_ctx=8192,  # bawaan Ollama 4096 memotong konteks Magang (3 × k potongan)
         )
     return _llm
 
@@ -84,7 +102,7 @@ def format_chunks_context(chunks: list[dict[str, Any]]) -> str:
     parts = []
     for i, chunk in enumerate(chunks, 1):
         parts.append(
-            f"[Dokumen {i} | File: {chunk.get('nama_dokumen', 'Unknown')} | Hal. {chunk.get('halaman') or '-'}]\n"
+            f"[Dokumen {i} | {'Jenis: ' + chunk['jenis'] + ' | ' if chunk.get('jenis') else ''}File: {chunk.get('nama_dokumen', 'Unknown')} | Hal. {chunk.get('halaman') or '-'}]\n"
             f"{chunk.get('kutipan', '')}"
         )
     return "\n\n---\n\n".join(parts)
@@ -131,18 +149,22 @@ def generate_answer_stream(
     chunks: list[dict[str, Any]],
     riwayat: Optional[list[dict[str, str]]] = None,
     kategori: Optional[str] = None,
+    jenis: Optional[list[str]] = None,
 ) -> Generator[str, None, None]:
     """
     Panggil LLM Ollama via LangChain secara streaming, yield token jawaban satu per satu.
-    `kategori` (None = semua) disebutkan di system prompt.
+    `kategori` (None = semua) dan `jenis` magang yang disebut mahasiswa dicantumkan di system prompt.
 
     Yields:
         Token/kata jawaban secara real-time
     """
     llm = get_llm()
     user_content = build_prompt(question, chunks)
+    sistem = SYSTEM_PROMPT + keterangan_kategori(kategori)
+    if kategori == "Magang":
+        sistem += instruksi_magang(jenis or [])
     messages = [
-        SystemMessage(content=SYSTEM_PROMPT + keterangan_kategori(kategori)),
+        SystemMessage(content=sistem),
         *riwayat_ke_messages(riwayat),
         HumanMessage(content=user_content),
     ]

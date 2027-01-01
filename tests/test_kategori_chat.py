@@ -27,7 +27,7 @@ def isi_toko(toko):
 def generator_palsu(monkeypatch):
     diterima = {}
 
-    def palsu(q, c, riwayat=None, kategori=None):
+    def palsu(q, c, riwayat=None, kategori=None, jenis=None):
         diterima["kategori"] = kategori
         return iter(["ok"])
 

@@ -15,7 +15,7 @@ from rag.parser import parse_document
 from rag.chunker import chunk_pages
 from rag.embedder import embed_batch
 from rag import vectorstore
-from rag.retriever import retrieve
+from rag.retriever import kenali_jenis, retrieve
 from rag.generator import generate_answer_stream
 from db.database import add_document_record, delete_document_record, update_document_version
 import config
@@ -253,9 +253,10 @@ def query_rag(
         }
 
     # Mode linier (baseline): retrieve-then-generate, tanpa tool calling
-    chunks = retrieve(user_question, top_k=top_k, kategori=kategori)
+    jenis = kenali_jenis(user_question)  # hanya berpengaruh di kategori Magang
+    chunks = retrieve(user_question, top_k=top_k, kategori=kategori, jenis=jenis)
     answer_stream: Generator[str, None, None] = generate_answer_stream(
-        user_question, chunks, riwayat=riwayat, kategori=kategori
+        user_question, chunks, riwayat=riwayat, kategori=kategori, jenis=jenis
     )
     return {
         "answer_stream":   answer_stream,

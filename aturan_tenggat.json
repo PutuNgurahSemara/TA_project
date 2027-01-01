@@ -26,9 +26,14 @@
     },
     "Magang": {
       "laporan_magang": {
-        "nama": "Laporan magang",
+        "nama": "Laporan Magang Keprofesian",
+        "jenis": "Magang Keprofesian",
         "acuan": "tanggal seminar hasil magang",
         "paling_lambat": {"jumlah": 2, "satuan": "minggu"},
+        "catatan_jenis": {
+          "Magang Riset": "Magang Riset: laporan paling lambat 1 bulan setelah kegiatan berakhir (Panduan Magang Riset hal. 30).",
+          "Studi/Proyek Independen": "Studi/Proyek Independen: mengikuti aturan program studi (Panduan Studi/Proyek Independen hal. 35–36)."
+        },
         "sumber": "Panduan Magang Keprofesian ITK 2025"
       }
     }

@@ -32,6 +32,10 @@ Guardrail dibagi menjadi empat lapis:
 - **Apa:** jika kategori diisi (`TA` / `KP` / `Magang`), pencarian hanya dilakukan pada
   potongan dengan metadata `kategori` yang sama.
 - **Mengapa:** mencegah jawaban tentang KP diambil dari panduan Magang, dan sebaliknya.
+- **Kategori Magang:** pencarian dilakukan per dokumen (filter `doc_id`, *k* potongan tiap dokumen) agar satu
+  panduan tidak menutupi jenis lain. Bila pertanyaan menyebut jenisnya, hanya dokumen jenis itu yang dicari.
+  Jenis dikenali kode dari pertanyaan asli (`kenali_jenis()`), bukan dari LLM. Jenis yang hanya disebut di pesan
+  sebelumnya tidak dikenali.
 - **Kategori ditentukan otomatis** dari nama file saat upload (`rag/pipeline.py` →
   `tebak_kategori`). File yang tidak dikenali diberi `Umum` dan tidak ikut terfilter.
 - **Kode:** `rag/retriever.py`, `rag/vectorstore.py`, `rag/pipeline.py`
@@ -94,7 +98,7 @@ adalah informasi pedoman yang disamarkan sebagai pertanyaan, sehingga ditolak.
 - **Kode:** `rag/agent.py` → `terapkan_guard()`, `jalankan_agen()`
 - **Test:** `tests/test_mode.py`, `tests/test_kategori_alat.py`
 - **Jumlah potongan dikunci:** LLM hanya mengisi `query`; nilai *k* berasal dari `TOP_K` atau `top_k`
-  permintaan, sama untuk mode linier dan agentic.
+  permintaan, sama untuk mode linier dan agentic. Di kategori Magang, *k* berlaku per dokumen.
 - **Pengaman tenggat:** di kategori tanpa alat cek, pertanyaan yang memuat tanggal lengkap dan kata tenggat
   (kapan, batas, paling cepat, …) langsung dibalas `ARAHAN_KATEGORI` oleh kode tanpa memanggil LLM
   (`minta_hitung_tenggat()`). Pertanyaan informatif yang memuat keduanya ikut diarahkan.
@@ -113,6 +117,8 @@ adalah informasi pedoman yang disamarkan sebagai pertanyaan, sehingga ditolak.
   `format_hasil_tenggat()`, bukan disalin ulang oleh LLM.
   Kasus nyata yang mendasari aturan ini: qwen2.5:3b pernah menulis tenggat *"20 November 2026"*,
   padahal tool mengembalikan `2026-11-10`.
+- **Jenis magang:** aturan laporan magang hanya berlaku untuk Magang Keprofesian. Bila mahasiswa menyebut Magang
+  Riset atau Studi/Proyek Independen, kode tidak menghitung dan hanya menampilkan catatan jenis tersebut.
 - **Disclaimer tetap** selalu disertakan: *"Hasil ini merupakan pemeriksaan mandiri berdasarkan
   pedoman, bukan keputusan resmi program studi."*
 - **Input tidak valid:** kegiatan atau tahapan yang tidak dikenal mengembalikan daftar tahapan yang valid.

@@ -9,6 +9,9 @@ Jenis syarat:
   - "pernyataan" : mahasiswa menyatakan sendiri true/false (mis. prasyarat_lulus), dipakai
                    selama daftar mata kuliah prasyarat TA belum diketahui.
 
+Kegiatan dengan "per_jenis" (Magang) memiliki syarat sendiri untuk tiap jenis; hasilnya diperiksa
+dan ditampilkan per jenis.
+
 Status:
   - "belum_layak"    : ada syarat yang tidak terpenuhi (walaupun data lain belum lengkap).
   - "data_kurang"    : tidak ada syarat yang gagal, tetapi ada data yang belum disebutkan.
@@ -57,6 +60,7 @@ def cek_kelayakan(
     kegiatan: str,
     data: dict[str, Any],
     aturan: Optional[dict[str, Any]] = None,
+    jenis: Optional[list[str]] = None,
 ) -> dict[str, Any]:
     """
     Periksa kelayakan mahasiswa untuk satu kegiatan.
@@ -65,10 +69,12 @@ def cek_kelayakan(
         kegiatan: "TA" | "KP" | "Magang" (selain itu → status "tidak_didukung").
         data:     data yang disebutkan mahasiswa, mis. {"sks_lulus": 119, "ipk": None};
                   nilai None/tidak ada berarti belum disebutkan.
+        jenis:    jenis magang yang disebut mahasiswa; kosong = semua jenis.
 
     Returns:
         {kegiatan, status, syarat_terpenuhi, syarat_belum, data_yang_kurang, sumber, disclaimer,
          (opsional) catatan}; atau {"error": ...} bila data di luar batas wajar.
+        Kegiatan dengan per_jenis: {kegiatan, per_jenis: [hasil seperti di atas untuk tiap jenis]}.
     """
     aturan = aturan if aturan is not None else muat_aturan_kelayakan()
     semua = aturan["kegiatan"]
@@ -86,6 +92,19 @@ def cek_kelayakan(
             return {"error": f"Nilai '{kunci}' = {nilai} tidak wajar (harus {bawah}–{atas}). Mohon periksa kembali."}
 
     keg = semua[kegiatan]
+    if "per_jenis" in keg:
+        return {
+            "kegiatan": kegiatan,
+            "per_jenis": [
+                _periksa_syarat(kegiatan, {**k, "nama": nama}, data)
+                for nama, k in keg["per_jenis"].items() if not jenis or nama in jenis
+            ],
+        }
+    return _periksa_syarat(kegiatan, keg, data)
+
+
+def _periksa_syarat(kegiatan: str, keg: dict[str, Any], data: dict[str, Any]) -> dict[str, Any]:
+    """Bandingkan data mahasiswa dengan daftar syarat satu kegiatan atau satu jenis magang."""
     terpenuhi, belum, kurang = [], [], []
     for s in keg["syarat"]:
         nilai = data.get(s["id"])
@@ -123,6 +142,11 @@ def format_hasil_kelayakan(daftar_hasil: list[dict[str, Any]]) -> str:
     Dipakai agar status dan angka ditampilkan apa adanya oleh kode, bukan disalin ulang LLM.
     Bila data kurang, teks diakhiri pertanyaan data yang dibutuhkan (agen tidak menebak).
     """
+    rata: list[dict[str, Any]] = []
+    for h in daftar_hasil:
+        rata += [x for x in h.get("per_jenis", [h]) if x not in rata]  # LLM bisa memanggil ulang tool yang sama
+    daftar_hasil = rata
+
     bagian = []
     for h in daftar_hasil:
         if h["status"] == "tidak_didukung":
@@ -137,9 +161,11 @@ def format_hasil_kelayakan(daftar_hasil: list[dict[str, Any]]) -> str:
         if h.get("catatan"):
             baris.append(f"- Catatan: {h['catatan']}")
         baris.append(f"- Sumber: {h['sumber']}")
-        if h["status"] == "data_kurang":
-            baris.append(f"\nMohon sebutkan {'; '.join(h['data_yang_kurang'])} agar kelayakan dapat diperiksa.")
         bagian.append("\n".join(baris))
+    # Ditanyakan satu kali untuk semua kegiatan/jenis; yang sudah pasti gagal tidak perlu data tambahan
+    kurang = dict.fromkeys(d for h in daftar_hasil if h["status"] == "data_kurang" for d in h["data_yang_kurang"])
+    if kurang:
+        bagian.append(f"Mohon sebutkan {'; '.join(kurang)} agar kelayakan dapat diperiksa.")
     teks = "\n\n".join(bagian)
     if any(h["status"] != "tidak_didukung" for h in daftar_hasil):
         teks += f"\n\n_{DISCLAIMER}_"

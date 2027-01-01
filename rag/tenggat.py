@@ -87,6 +87,7 @@ def hitung_tenggat(
     tanggal_acuan: date | str,
     tanggal_hari_ini: Optional[date | str] = None,
     aturan: Optional[dict[str, Any]] = None,
+    jenis: Optional[list[str]] = None,
 ) -> dict[str, Any]:
     """
     Hitung tenggat satu tahapan kegiatan.
@@ -94,6 +95,9 @@ def hitung_tenggat(
     tenggat = tanggal acuan + durasi; hari tenggat itu sendiri masih dianggap belum lewat.
     Jika `tanggal_hari_ini` kosong, dipakai tanggal hari ini zona Asia/Makassar (WITA).
     Jika daftar hari libur kosong, tenggat hari kerja bisa lebih awal dari tenggat sebenarnya.
+
+    `jenis` = jenis magang yang disebut mahasiswa. Bila tahapan hanya berlaku untuk jenis lain
+    (field "jenis"), tenggat tidak dihitung dan hanya `catatan` jenis tersebut yang dikembalikan.
 
     Returns:
         Aturan paling lambat: tenggat, sisa_hari, status ("belum_lewat" | "hari_ini" | "lewat").
@@ -115,6 +119,10 @@ def hitung_tenggat(
             "error": f"Tahapan '{id_tahapan}' tidak dikenali untuk kegiatan {kegiatan}.",
             "tahapan_valid": daftar_tahapan(aturan, kegiatan),
         }
+
+    catatan_jenis = tahapan.get("catatan_jenis", {})
+    if jenis and "jenis" in tahapan and tahapan["jenis"] not in jenis:
+        return {"kegiatan": kegiatan, "catatan": [catatan_jenis[j] for j in jenis]}
 
     try:
         acuan = _ke_tanggal(tanggal_acuan, "tanggal_acuan")
@@ -159,6 +167,8 @@ def hitung_tenggat(
         )
 
     hasil.update(sumber_dokumen=tahapan["sumber"], disclaimer=DISCLAIMER)
+    if catatan_jenis:
+        hasil["catatan"] = list(catatan_jenis.values())
     return hasil
 
 
@@ -170,6 +180,9 @@ def format_hasil_tenggat(daftar_hasil: list[dict[str, Any]]) -> str:
     """
     bagian = []
     for h in daftar_hasil:
+        if "tanggal_acuan" not in h:  # jenis magang tanpa aturan hitungan: catatan saja
+            bagian.append(" ".join(h["catatan"]))
+            continue
         baris = [f"**{h['nama_tahapan']}** ({h['kegiatan']})", f"- Tanggal acuan: {h['tanggal_acuan']}"]
         if "paling_cepat" in h:
             baris += [f"- Paling cepat: {h['paling_cepat']}", f"- Paling lambat: {h['paling_lambat']}"]
@@ -179,5 +192,7 @@ def format_hasil_tenggat(daftar_hasil: list[dict[str, Any]]) -> str:
             f"- Status: {_LABEL_STATUS.get(h['status'], h['status'])}",
             f"- Sumber: {h['sumber_dokumen']}",
         ]
+        if h.get("catatan"):
+            baris.append(f"- Catatan: {' '.join(h['catatan'])}")
         bagian.append("\n".join(baris))
     return "\n\n".join(bagian) + f"\n\n_{DISCLAIMER}_"

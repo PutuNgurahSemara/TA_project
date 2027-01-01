@@ -53,9 +53,12 @@ Mahasiswa yang menjalani TA, KP, atau Magang harus memahami beberapa dokumen ped
     `cek_kelayakan` (periksa syarat). Kedua alat cek hanya tersedia di kategori TA, KP, dan Magang, dan
     hanya untuk kegiatan yang sama dengan kategori yang dipilih.
 - **Cek Tenggat Deterministik:** menghitung tenggat sidang TA, revisi proposal TA, revisi laporan KP,
-  dan laporan magang dari tanggal yang disebutkan mahasiswa. Ketentuan disimpan di
+  dan laporan Magang Keprofesian dari tanggal yang disebutkan mahasiswa. Ketentuan disimpan di
   [`aturan_tenggat.json`](aturan_tenggat.json), sehingga cukup file ini yang diperbarui bila pedoman direvisi.
 - **Filter Kategori Dokumen:** kategori TA, KP, atau Magang ditentukan otomatis dari nama file saat upload.
+- **Jawaban per Jenis Magang:** kategori Magang terdiri dari Magang Keprofesian, Magang Riset, dan Studi/Proyek
+  Independen. Bila jenisnya tidak disebut, *k* potongan diambil dari setiap panduan dan jawaban dipisah per jenis.
+  Jenis dikenali dari kata kunci `JENIS_MAGANG` di `config.py` pada pertanyaan dan judul dokumen.
 - **Ambang Relevansi:** potongan dokumen yang terlalu jauh maknanya dari pertanyaan dibuang.
 - **Ekstraksi Tabel (*Table-to-Markdown*):** tabel di PDF dikonversi ke tabel Markdown.
 - **Streaming Response (SSE)** dan **indikator waktu berpikir** real-time.
@@ -238,7 +241,7 @@ opsional `id_pertanyaan`. Hasilnya tercatat di tabel `eval_log` pada `data.db`.
 **Cek tenggat**
 - Hanya tersedia bila mahasiswa memilih kategori TA, KP, atau Magang yang sesuai dengan kegiatannya.
 - Hanya untuk empat tahapan di `aturan_tenggat.json` (sidang TA, revisi proposal TA, revisi laporan KP,
-  laporan magang).
+  laporan Magang Keprofesian). Untuk Magang Riset dan Studi/Proyek Independen hanya ditampilkan catatan ketentuannya.
 - **Tidak memakai kalender akademik.** Hari libur hanya diperhitungkan jika didaftarkan di `hari_libur`.
 - Hasil bergantung pada tanggal acuan yang dimasukkan mahasiswa.
 

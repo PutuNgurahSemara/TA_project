@@ -100,7 +100,7 @@ def test_aturan4_laporan_magang(aturan):
     assert hasil["tenggat"] == "2026-11-03"
     assert hasil["sisa_hari"] == 9
     assert hasil["status"] == "belum_lewat"
-    assert hasil["nama_tahapan"] == "Laporan magang"
+    assert hasil["nama_tahapan"] == "Laporan Magang Keprofesian"
     assert hasil["sumber_dokumen"] == "Panduan Magang Keprofesian ITK 2025"
     assert hasil["disclaimer"] == DISCLAIMER
 

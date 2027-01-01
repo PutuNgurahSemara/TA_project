@@ -36,6 +36,12 @@ if RETRIEVAL_MODE not in ("linier", "agentic"):
 KATEGORI_DOKUMEN: list[str] = ["TA", "KP", "Magang", "Insos", "IS Capstone"]
 # Kategori yang memiliki alat cek tenggat dan cek kelayakan (mode agentic).
 KATEGORI_ALAT: list[str] = ["TA", "KP", "Magang"]
+# Jenis di dalam kategori Magang: kata kunci (huruf kecil) untuk mengenali judul dokumen dan pertanyaan.
+JENIS_MAGANG: dict[str, list[str]] = {
+    "Magang Keprofesian": ["keprofesian", "magang berdampak"],
+    "Magang Riset": ["riset"],
+    "Studi/Proyek Independen": ["independen"],
+}
 
 # ── Antrean LLM ──────────────────────────────────────────────
 # Jumlah pemanggilan LLM yang berjalan bersamaan; permintaan lain menunggu (tidak ditolak).

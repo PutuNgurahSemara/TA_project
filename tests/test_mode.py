@@ -17,12 +17,12 @@ from rag.tenggat import DISCLAIMER, hitung_tenggat
 def linier_palsu(monkeypatch):
     panggilan = []
 
-    def retrieve_palsu(query, top_k=5, kategori=None):
+    def retrieve_palsu(query, top_k=5, kategori=None, jenis=None):
         panggilan.append(query)
         return []
 
     monkeypatch.setattr(pipeline, "retrieve", retrieve_palsu)
-    monkeypatch.setattr(pipeline, "generate_answer_stream", lambda q, c, riwayat=None, kategori=None: iter(["ok"]))
+    monkeypatch.setattr(pipeline, "generate_answer_stream", lambda q, c, riwayat=None, kategori=None, jenis=None: iter(["ok"]))
     return panggilan
 
 
